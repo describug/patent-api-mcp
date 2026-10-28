@@ -352,12 +352,16 @@ def parse_fulltext_path(xml_text: str) -> dict | None:
         path = _text(item, "path")
         if not path:
             continue
-        parts = urlsplit(path)
-        if not (parts.hostname or "").endswith(FILE_HOST_SUFFIX):
-            raise PatentApiError(E.PARSE_ERROR, "KIPRIS가 알 수 없는 곳의 파일 주소를 돌려줬습니다.")
-        url = urlunsplit(("https", parts.netloc, parts.path, parts.query, ""))
-        return _drop_none({"docName": _text(item, "docName"), "url": url})
+        return _drop_none({"docName": _text(item, "docName"), "url": file_url(path)})
     return None
+
+
+def file_url(path: str) -> str:
+    """KIPRIS 파일 주소(fileToss.jsp?arg=...)를 확인하고 https로 바꾼다. KIPRIS 밖의 주소면 오류."""
+    parts = urlsplit(path.strip())
+    if not (parts.hostname or "").endswith(FILE_HOST_SUFFIX):
+        raise PatentApiError(E.PARSE_ERROR, "KIPRIS가 알 수 없는 곳의 파일 주소를 돌려줬습니다.")
+    return urlunsplit(("https", parts.netloc, parts.path, parts.query, ""))
 
 
 # ---------------------------------------------------------------------------
@@ -437,21 +441,37 @@ class KiprisClient:
         xml_text = await self._get(FULLTEXT_OPERATIONS[kind], {"applicationNumber": application_number13})
         return parse_fulltext_path(xml_text)
 
-    async def download(self, url: str, *, timeout: float = 120.0) -> bytes:
-        """parse_fulltext_path가 준 파일 주소에서 PDF를 받는다. 키를 붙이지 않으므로 호출 수에 넣지 않는다."""
+    async def download(self, url: str, *, timeout: float = 120.0, expect: str = "pdf") -> bytes:
+        """KIPRIS 파일 주소에서 파일을 받는다. 키를 붙이지 않으므로 호출 수에 넣지 않는다.
+
+        expect: 'pdf'(공보) 또는 'image'(상표 견본, JPEG·PNG·GIF). 내용이 맞지 않으면 오류.
+        """
         if not (urlsplit(url).hostname or "").endswith(FILE_HOST_SUFFIX):
             raise PatentApiError(E.INVALID_INPUT, "KIPRIS 파일 주소가 아닙니다.")
+        what = "PDF" if expect == "pdf" else "이미지"
         resp = await request_with_retry(self._http, "GET", url, source=SOURCE, timeout=timeout)
         if resp.status_code >= 400:
             raise PatentApiError(
                 E.UPSTREAM_UNAVAILABLE if resp.status_code >= 500 else E.UPSTREAM_ERROR,
-                f"KIPRIS에서 PDF 파일을 받지 못했습니다(HTTP {resp.status_code}).",
+                f"KIPRIS에서 {what} 파일을 받지 못했습니다(HTTP {resp.status_code}).",
                 retryable=resp.status_code >= 500,
             )
-        if not resp.content[:1024].lstrip().startswith(b"%PDF"):
+        ok = resp.content[:1024].lstrip().startswith(b"%PDF") if expect == "pdf" else image_ext(resp.content) is not None
+        if not ok:
             raise PatentApiError(
                 E.UPSTREAM_ERROR,
-                "KIPRIS 파일 주소가 PDF 대신 다른 내용을 돌려줬습니다(주소가 만료됐거나 일시 장애일 수 있음). 잠시 뒤 다시 시도해 주세요.",
+                f"KIPRIS 파일 주소가 {what} 대신 다른 내용을 돌려줬습니다(주소가 만료됐거나 일시 장애일 수 있음). 잠시 뒤 다시 시도해 주세요.",
                 retryable=True,
             )
         return resp.content
+
+
+def image_ext(data: bytes) -> str | None:
+    """파일 앞부분으로 이미지 종류를 알아낸다: 'jpg', 'png', 'gif' 또는 None."""
+    if data[:3] == b"\xff\xd8\xff":
+        return "jpg"
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return "png"
+    if data[:6] in (b"GIF87a", b"GIF89a"):
+        return "gif"
+    return None

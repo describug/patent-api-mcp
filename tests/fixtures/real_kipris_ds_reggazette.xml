@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+
+
+
+<response>
+	<header>
+		<resultCode>00</resultCode>
+		<resultMsg>success</resultMsg>
+	</header>
+	<body>
+		<items>
+			
+			<DesignRegistrationGazetteInfo>
+				<Applicationnumber>3020200056188</Applicationnumber>
+				<DesignSerialnumber>M001</DesignSerialnumber>
+				<FileName>3020200056188.pdf</FileName>
+				<FilePath>http://plus.kipris.or.kr/openapi/fileToss.jsp?arg=36000f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f</FilePath>
+				<FileKindCode>S10221</FileKindCode>
+			</DesignRegistrationGazetteInfo>
+			
+		</items>
+	</body>
+</response>

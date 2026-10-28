@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+
+
+
+<response>
+	<header>
+		<resultCode></resultCode>
+		<resultMsg></resultMsg>
+	</header>
+	<body>
+		<items>
+			<rejectDecisionInfo>
+				<applicationNumber>4020250003182</applicationNumber>
+				<sendNumber>952026062887667</sendNumber>
+				<lawContent>  이 출원은 지정기일(2026.05.03)까지 의견서 제출이 없었으며 재심사한 결과 (2026.03.03)자 거절이유를 번복할 만한 사항을 발견할 수 없으므로 거절결정합니다.(관계법령 : 상표법 제54조)</lawContent>
+				<lawContentDetail> </lawContentDetail>
+				<lawContentNumber></lawContentNumber>
+				<rejectionContentTitle></rejectionContentTitle>
+				<rejectionContentDetail> 참고 : 상표견본이미지&lt;BR&gt;&lt;emi file=&#034;PIC1137220123.JPG&#034; width=&#034;746&#034; height=&#034;745&#034;/&gt;&lt;BR&gt;(※ 본 통지서의 상표견본 이미지는 출원서에 첨부된 상표견본과 다소 상이할 수 있음을 참고하시기 바랍니다.)&lt;BR&gt;&lt;BR&gt;[거절결정의 대상이 되는 지정상품]&lt;BR&gt;&lt;BR&gt;[관련 법조항  상표법 제34조제1항제7호]&lt;BR&gt;전부.  끝.</rejectionContentDetail>
+				<attachmentfileTitle> </attachmentfileTitle>
+				<attachmentfileContent></attachmentfileContent>
+				<guidanceTitle>&lt;&lt; 안내 &gt;&gt;</guidanceTitle>
+				<guidanceContent>1. 본 거절결정에 불복이 있을 때는 본 결정서등본을 송달 받은 날부터 3개월 이내에 특허심판원에 거절결정불복심판(상표법 제116조)을 청구하거나 지정상품 또는 상표를 보정하여 지식재산처에 재심사를 청구(상표법 제55조의2)할 수 있습니다.(거절결정불복심판과 재심사는 중복으로 청구할 수 없습니다.) 재심사가 청구된 경우는 본 상표등록거절결정은 취소된 것으로 보며(단, 재심사 청구절차가 상표법 제18조제1항에 따라 무효가 된 경우는 제외), 재심사 청구는 취하할 수 없습니다.&lt;BR&gt;&lt;BR&gt;2. 거절결정에 대한 불복심판 청구기간(재심사 청구 포함)은 상표법 제17조에 따라 연장할 수 있으며, 청구기간 만료 전까지 법정기간연장신청서(특허법 시행규칙 별지 제10호서식)를 지식재산처장에게 제출해 주시기 바랍니다.&lt;BR&gt;&lt;BR&gt;※ 위에서 안내한 절차, 서식 또는 제도 등에 관한 사항은 특허고객상담센터(☎1544-8080)로, 심사처리현황 또는 면담일정 조정 등에 관한 사항은 지식재산처 기계전자상표심사팀(☎042-481-4354)로 문의하실 수 있습니다. 이 통지서의 구체적인 내용에 관한 사항은 특허로 홈페이지에서 심사답변예약을 통해 문의하실 수 있습니다.&lt;BR&gt;   지식재산처에서는 심사업무 효율을 높이기 위해 집중심사시간제(9:30~11:00, 14:00~16:00)를 운영하고 있으니, 전화문의는 가급적 집중심사시간 외의 시간에 이용하시기 바랍니다. &lt;BR&gt;&lt;BR&gt;※ 특허로(www.patent.go.kr) 또는 지식재산처(www.moip.go.kr) 홈페이지를 방문하시면 심사 진행상황, 서류 제출 및 절차에 관한 보다 많은 정보를 제공받을 수 있습니다.&lt;BR&gt;   (지식재산처) 우 35208 대전광역시 서구 청사로 189, 4동 (둔산동, 정부대전청사)&lt;BR&gt;&lt;BR&gt;※ 지식재산처에서는「청탁금지법」에 따라 부정청탁을 하거나 받지 않으며, 법정수수료 외에 일체의 금품 등을 요구하거나 받지 않습니다. 이러한 사례를 보거나 경험하신 경우, 지식재산처 홈페이지(민원/참여 → 부정부패행위 신고)를 통하여 신고해주시기 바랍니다.&lt;BR&gt;   (사실에 입각한 부정부패행위가 아닌 일반민원은 신고대상에서 제외됩니다.)</guidanceContent>
+			</rejectDecisionInfo>
+		</items>
+	</body>
+</response>

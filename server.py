@@ -54,6 +54,7 @@ mcp = MCPServer(
     "patent-api",
     instructions=(
         "KIPRIS Plus(한국)와 EPO OPS(유럽특허청)로 특허 서지·패밀리·법적 상태·청구항을 조회한다. "
+        "KIPRIS 상품을 켰으면 한국 상표(kr_tm_*)·디자인(kr_ds_*)의 검색·서지·공보, 심판사항(kr_trials), 영문초록(kr_english_abstract)도 조회한다. "
         "모든 도구는 {ok, source, query, cached, data, notes} JSON을 돌려준다. "
         "data가 null이고 notes에 '자료 없음'이 있으면 그 사실을 그대로 전하고 추정해서 채우지 않는다. "
         "결과의 번호·날짜는 그대로 옮긴다. 출원 전 사건의 발명 내용을 검색어로 보내지 않는다."
@@ -290,6 +291,9 @@ async def pdf_download(
 
 ExamKind = Literal["opinion", "rejection", "allowance"]
 KrApplicationNumber = Annotated[str, Field(description="한국 출원번호. 예: 10-2020-0168607")]
+AnyKrApplicationNumber = Annotated[
+    str, Field(description="한국 출원번호(특허·실용·디자인·상표). 예: 10-2020-0168607, 30-2020-0056188, 40-2025-0013566")
+]
 
 
 @kipris_tool(
@@ -297,7 +301,8 @@ KrApplicationNumber = Annotated[str, Field(description="한국 출원번호. 예
     title="심사 서류: 의견제출통지서·거절결정서·등록결정서 (KIPRIS)",
     annotations=READ_ONLY,
     description=(
-        "OA 대응·검토 때 한국 출원의 심사 서류(의견제출통지서, 거절결정서, 등록결정서) 내용을 확인하는 도구.\n"
+        "OA 대응·검토 때 한국 출원의 심사 서류(의견제출통지서, 거절결정서, 등록결정서) 내용을 확인하는 도구. "
+        "특허·실용뿐 아니라 디자인(30-)·상표(40-) 출원도 받는다.\n"
         "서류별로 발송번호·발송일·제출기한, 심사 대상 청구항, 거절이유 표(거절이유가 있는 부분·관련 법조항), "
         "구체적 거절이유 본문, 본문에서 뽑은 인용발명 목록(citedReferences), 등록결정 내용·직권보정을 돌려준다. "
         "kinds로 서류 종류를 고르고(opinion=의견제출통지서, rejection=거절결정서, allowance=등록결정서, 기본은 켜진 것 전부), "
@@ -306,7 +311,7 @@ KrApplicationNumber = Annotated[str, Field(description="한국 출원번호. 예
     ),
 )
 async def kr_exam_documents(
-    application_number: KrApplicationNumber,
+    application_number: AnyKrApplicationNumber,
     kinds: Annotated[list[ExamKind] | None, Field(description="서류 종류. 비우면 켜진 상품 전부")] = None,
     send_number: Annotated[str | None, Field(description="발송번호(15자리)로 한 통만 보기")] = None,
     include_text: Annotated[bool, Field(description="거절이유 본문·결정 내용 포함 여부(false면 서지·대상 청구항·법조항 표만)")] = True,
@@ -357,14 +362,15 @@ async def kr_deadlines(
     title="등록사항: 권리자·존속기간·연차료 (KIPRIS)",
     annotations=READ_ONLY,
     description=(
-        "한국 등록특허·실용의 등록원부 사항(현재 권리자, 권리 이전, 존속기간 만료일, 소멸, 연차료 납부)을 확인할 때 쓰는 도구.\n"
-        "registration_number(예: 10-3028032) 또는 application_number 중 하나를 넣는다. "
-        "출원번호를 넣으면 kr_biblio 서지에서 등록번호를 찾아 조회한다(KIPRIS 1회 더, 캐시되어 있으면 0회). "
-        "연차료는 납부 기록(몇 년차까지)만 주며 다음 납부기한은 계산하지 않는다."
+        "한국 등록특허·실용·디자인·상표의 등록원부 사항(현재 권리자, 권리 이전, 존속기간 만료일, 소멸, 등록료 납부, 상표 갱신·통상사용권 등)을 확인할 때 쓰는 도구.\n"
+        "registration_number(예: 10-3028032, 30-1149108, 40-2577730) 또는 application_number 중 하나를 넣는다. "
+        "출원번호를 넣으면 그 권리의 서지(kr_biblio·kr_ds_biblio·kr_tm_biblio 자료)에서 등록번호를 찾아 조회한다(KIPRIS 1회 더, 캐시되어 있으면 0회). "
+        "상표는 classCode(상품류)·goodsCount(지정상품 수), 디자인은 designCount로 바꿔 돌려준다. "
+        "등록료는 납부 기록만 주며 다음 납부·갱신 기한은 계산하지 않는다."
     ),
 )
 async def kr_registration(
-    registration_number: Annotated[str | None, Field(description="한국 등록번호. 예: 10-3028032")] = None,
+    registration_number: Annotated[str | None, Field(description="한국 등록번호. 예: 10-3028032, 30-1149108, 40-2577730")] = None,
     application_number: Annotated[str | None, Field(description="한국 출원번호(등록번호를 모를 때)")] = None,
 ) -> dict[str, Any]:
     return await service.kr_registration(registration_number, application_number)
@@ -393,11 +399,12 @@ async def kr_citations(
     annotations=READ_ONLY,
     description=(
         "한국 출원의 법적 상태 변화(출원, 공개, 심사청구, 거절이유통지, 등록결정, 등록, 소멸 등)를 시간순으로 확인할 때 쓰는 도구.\n"
-        "WIPO ST.27 표준 이벤트(일자, 대분류 category, 주요·상세 이벤트 코드, 국내 법적상태코드, 단계 변화)를 돌려준다. "
+        "특허·실용은 WIPO ST.27 표준 이벤트(일자, 대분류 category, 주요·상세 이벤트 코드, 국내 법적상태코드, 단계 변화)를, "
+        "상표(40-)는 법적 상태 이벤트(일자·코드·이름)를 돌려준다. 디자인은 kr_ds_biblio(include_history=true)를 쓴다. "
         "서류 이름이 붙은 행정처리 이력은 kr_biblio(include_history=true), 해외 구성원의 법적 상태는 legal_status를 쓴다."
     ),
 )
-async def kr_legal_history(application_number: KrApplicationNumber) -> dict[str, Any]:
+async def kr_legal_history(application_number: AnyKrApplicationNumber) -> dict[str, Any]:
     return await service.kr_legal_history(application_number)
 
 
@@ -413,6 +420,225 @@ async def kr_legal_history(application_number: KrApplicationNumber) -> dict[str,
 )
 async def kr_family(application_number: KrApplicationNumber) -> dict[str, Any]:
     return await service.kr_family(application_number)
+
+
+TmStatus = Literal["출원", "공고", "등록", "거절", "소멸", "취하", "무효", "포기"]
+TmNumber = Annotated[
+    str,
+    Field(description="한국 상표 출원번호(40-2025-0013566, 마드리드는 국내 참조번호 40-YYYY-7NNNNNN) 또는 등록번호(40-2577730)"),
+]
+
+
+@kipris_tool(
+    name="kr_tm_search",
+    title="한국 상표 검색 (KIPRIS)",
+    annotations=READ_ONLY,
+    description=(
+        "한국 상표(서비스표·단체표장·마드리드 국제등록 포함)를 상표명·출원인·권리자·상품류·유사군코드·도형코드·출원일 기간으로 찾을 때 쓰는 도구.\n"
+        "검색어는 KIPRIS 서버로 전송된다(KIPRIS 웹 검색과 같음).\n"
+        "trademark_name은 상표 명칭에 그 말이 들어간 것(부분 일치), keyword는 서지 전체 자유검색이다. "
+        "classes·similarity_codes·vienna_codes에 여러 개를 넣으면 그중 하나라도 맞는 것(OR)을 찾는다. "
+        "statuses로 권리 상태(출원·공고·등록·거절·소멸·취하·무효·포기)를 고르고, 비우면 전부 찾는다.\n"
+        "결과는 출원번호·상표명·상태·상품류·출원인·등록권자·출원공고/등록/등록공고 번호와 일자·비엔나코드 목록이며 출원일 최신순이다. "
+        "지정상품·유사군 등 상세는 kr_tm_biblio, 공보 PDF·견본 이미지는 kr_tm_download로 다시 부른다."
+    ),
+)
+async def kr_tm_search(
+    trademark_name: Annotated[str | None, Field(description="상표 명칭에 들어간 말. 예: 갤럭시, GALAXY")] = None,
+    keyword: Annotated[str | None, Field(description="자유검색어(명칭·출원인·지정상품 등 전체)")] = None,
+    applicant: Annotated[str | None, Field(description="출원인 이름 또는 특허고객번호. 예: 삼성전자")] = None,
+    right_holder: Annotated[str | None, Field(description="등록권자(상표권자) 이름")] = None,
+    classes: Annotated[list[str] | None, Field(description="NICE 상품류. 예: [\"09\", \"35\"]")] = None,
+    similarity_codes: Annotated[list[str] | None, Field(description="유사군코드. 예: [\"G390802\", \"S2027\"]")] = None,
+    vienna_codes: Annotated[list[str] | None, Field(description="비엔나 도형분류코드(6자리). 예: [\"010524\"]")] = None,
+    international_registration_number: Annotated[str | None, Field(description="마드리드 국제등록번호. 예: 1927560")] = None,
+    date_from: Annotated[str | None, Field(description="출원일 시작 YYYY-MM-DD")] = None,
+    date_to: Annotated[str | None, Field(description="출원일 끝 YYYY-MM-DD")] = None,
+    statuses: Annotated[list[TmStatus] | None, Field(description="권리 상태. 비우면 전부")] = None,
+    page: Annotated[int, Field(ge=1, description="쪽 번호(1부터)")] = 1,
+    page_size: Annotated[int, Field(ge=1, le=50, description="한 쪽 건수(최대 50)")] = 20,
+) -> dict[str, Any]:
+    return await service.kr_tm_search(
+        trademark_name, keyword, applicant, right_holder, classes, similarity_codes, vienna_codes,
+        international_registration_number, date_from, date_to, statuses, page, page_size,
+    )
+
+
+@kipris_tool(
+    name="kr_tm_biblio",
+    title="한국 상표 서지 (KIPRIS)",
+    annotations=READ_ONLY,
+    description=(
+        "한국 상표의 출원번호나 등록번호를 알 때 서지 상세를 확인하는 도구.\n"
+        "상표명(국문·영문), 상태·최종처분, 상표 구분, 출원·출원공고·등록·등록공고 번호와 일자, 국제등록(마드리드), 출원인·대리인, "
+        "NICE 상품류, 지정상품(류·이름·유사군코드), 유사군코드 목록, 비엔나 도형코드, 부분거절 지정상품, 우선권, 원출원·관련 출원, "
+        "공보·견본 유무를 돌려준다. include_history=true면 행정처리 이력(출원서·의견제출통지서·출원공고결정서·등록결정서 등)도 붙인다.\n"
+        "등록번호(40-2577730 모양)를 넣으면 검색으로 출원번호를 찾아 조회한다(KIPRIS 1회 더). "
+        "출원공고번호·등록공고번호는 출원번호와 모양이 같아 받지 않는다."
+    ),
+)
+async def kr_tm_biblio(
+    number: TmNumber,
+    include_goods: Annotated[bool, Field(description="지정상품 목록 포함 여부(많으면 200개까지)")] = True,
+    include_history: Annotated[bool, Field(description="행정처리 이력(접수·발송 서류) 포함 여부")] = False,
+) -> dict[str, Any]:
+    return await service.kr_tm_biblio(number, include_goods, include_history)
+
+
+def local_kipris_tool(**meta: Any):
+    """로컬에서만, 그리고 그 KIPRIS 상품이 켜져 있을 때만 등록하는 도구."""
+    if TRANSPORT != "http" and settings.tool_enabled(meta["name"]):
+        return mcp.tool(**meta)
+    return lambda fn: fn
+
+
+@local_kipris_tool(
+    name="kr_tm_download",
+    title="한국 상표 공보 PDF·견본 이미지 저장 (KIPRIS)",
+    annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=True),
+    description=(
+        "한국 상표의 공보 PDF나 상표 견본 이미지를 사건폴더에 저장할 때 쓰는 도구.\n"
+        "part=auto(기본: 등록공고상표공보, 없으면 출원공고상표공보) | registration(등록공고상표공보) | "
+        "publication(출원공고상표공보) | image(상표 견본 이미지 JPG). 공보 PDF는 글자층이 있다.\n"
+        "파일 이름: {label}_KR{출원번호}_TM_registration.pdf / _TM_publication.pdf / _TM_image.jpg "
+        "(예: D1_KR40-2025-0013566_TM_registration.pdf). 같은 이름의 파일이 있으면 덮어쓰지 않고 기존 경로를 알려준다.\n"
+        "save_dir은 pdf_download와 같은 허용 폴더 아래의 절대경로만 받는다. 등록번호를 넣으면 출원번호를 찾느라 KIPRIS를 1회 더 부른다."
+    ),
+)
+async def kr_tm_download(
+    number: TmNumber,
+    part: Annotated[Literal["auto", "registration", "publication", "image"], Field(description="받을 것. 기본 auto")] = "auto",
+    save_dir: Annotated[str | None, Field(description="저장할 폴더(절대경로, 허용 폴더 아래). 없는 하위 폴더는 만든다. 비우면 허용 폴더")] = None,
+    label: Annotated[str | None, Field(description="파일 이름 앞에 붙일 표시(영문·숫자). 예: D1")] = None,
+) -> dict[str, Any]:
+    return await service.kr_tm_download(number, part, save_dir, label)
+
+
+DsStatus = Literal["공개", "공고", "등록", "거절", "소멸", "취하", "무효", "포기"]
+DsNumber = Annotated[str, Field(description="한국 디자인 출원번호(30-2020-0056188) 또는 등록번호(30-1149108)")]
+
+
+@kipris_tool(
+    name="kr_ds_search",
+    title="한국 디자인 검색 (KIPRIS)",
+    annotations=READ_ONLY,
+    description=(
+        "한국 디자인을 물품명칭·출원인·창작자·권리자·디자인분류·출원일 기간으로 찾을 때 쓰는 도구.\n"
+        "검색어는 KIPRIS 서버로 전송된다(KIPRIS 웹 검색과 같음). 출원 전 디자인의 내용은 넣지 않는다.\n"
+        "statuses로 권리 상태(공개·공고·등록·거절·소멸·취하·무효·포기)를 고르고, 비우면 전부 찾는다. "
+        "design_classes에 여러 개를 넣으면 그중 하나라도 맞는 것(OR)을 찾는다.\n"
+        "결과는 출원번호·물품명칭·상태·디자인분류·출원인·창작자·공개/공고/등록 번호와 일자 목록이며 출원일 최신순이다. "
+        "상세는 kr_ds_biblio, 공보 PDF·도면 이미지는 kr_ds_download로 다시 부른다."
+    ),
+)
+async def kr_ds_search(
+    article_name: Annotated[str | None, Field(description="디자인 대상 물품 명칭에 들어간 말. 예: 휴대폰 거치대")] = None,
+    keyword: Annotated[str | None, Field(description="자유검색어")] = None,
+    applicant: Annotated[str | None, Field(description="출원인 이름 또는 특허고객번호")] = None,
+    creator: Annotated[str | None, Field(description="창작자 이름")] = None,
+    right_holder: Annotated[str | None, Field(description="디자인권자 이름")] = None,
+    design_classes: Annotated[list[str] | None, Field(description="한국 디자인분류. 예: [\"H33192\"] 또는 [\"H3-3192\"]")] = None,
+    date_from: Annotated[str | None, Field(description="출원일 시작 YYYY-MM-DD")] = None,
+    date_to: Annotated[str | None, Field(description="출원일 끝 YYYY-MM-DD")] = None,
+    statuses: Annotated[list[DsStatus] | None, Field(description="권리 상태. 비우면 전부")] = None,
+    page: Annotated[int, Field(ge=1, description="쪽 번호(1부터)")] = 1,
+    page_size: Annotated[int, Field(ge=1, le=50, description="한 쪽 건수(최대 50)")] = 20,
+) -> dict[str, Any]:
+    return await service.kr_ds_search(
+        article_name, keyword, applicant, creator, right_holder, design_classes, date_from, date_to, statuses, page, page_size
+    )
+
+
+@kipris_tool(
+    name="kr_ds_biblio",
+    title="한국 디자인 서지 (KIPRIS)",
+    annotations=READ_ONLY,
+    description=(
+        "한국 디자인의 출원번호나 등록번호를 알 때 서지 상세를 확인하는 도구.\n"
+        "물품명칭, 상태·최종처분, 공개·공고·등록 번호와 일자, 디자인분류, 부분디자인·관련디자인·복수디자인·비밀디자인 여부, "
+        "출원인·창작자·대리인, 창작의 요점·창작 내용(도면 설명), 도면 수, 우선권, 원출원, 공보 유무를 돌려준다. "
+        "include_history=true면 행정처리 이력(출원서·의견제출통지서·보정서·등록결정서 등)도 붙인다.\n"
+        "등록번호(30-1149108 모양)를 넣으면 검색으로 출원번호를 찾아 조회한다(KIPRIS 1회 더). 공개번호·공고번호는 받지 않는다."
+    ),
+)
+async def kr_ds_biblio(
+    number: DsNumber,
+    include_history: Annotated[bool, Field(description="행정처리 이력(접수·발송 서류) 포함 여부")] = False,
+) -> dict[str, Any]:
+    return await service.kr_ds_biblio(number, include_history)
+
+
+@local_kipris_tool(
+    name="kr_ds_download",
+    title="한국 디자인 공보 PDF·도면 저장 (KIPRIS)",
+    annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=True),
+    description=(
+        "한국 디자인의 공보 PDF나 도면 이미지를 사건폴더에 저장할 때 쓰는 도구.\n"
+        "part=auto(기본: 등록디자인공보, 없으면 공개디자인공보) | registration(등록디자인공보) | opening(공개디자인공보) | "
+        "image(도면 이미지 JPG 전부 — 사시도·정면도 등 도면 순서대로). 공보 PDF는 글자층이 있다.\n"
+        "파일 이름: {label}_KR{출원번호}_DS_registration.pdf / _DS_opening.pdf / _DS_M001_000.jpg …. "
+        "같은 이름의 파일이 있으면 덮어쓰지 않고 기존 경로를 알려준다. save_dir은 pdf_download와 같은 허용 폴더 아래의 절대경로만 받는다."
+    ),
+)
+async def kr_ds_download(
+    number: DsNumber,
+    part: Annotated[Literal["auto", "registration", "opening", "image"], Field(description="받을 것. 기본 auto")] = "auto",
+    save_dir: Annotated[str | None, Field(description="저장할 폴더(절대경로, 허용 폴더 아래). 비우면 허용 폴더")] = None,
+    label: Annotated[str | None, Field(description="파일 이름 앞에 붙일 표시(영문·숫자). 예: D1")] = None,
+) -> dict[str, Any]:
+    return await service.kr_ds_download(number, part, save_dir, label)
+
+
+@kipris_tool(
+    name="kr_trials",
+    title="심판사항 (KIPRIS)",
+    annotations=READ_ONLY,
+    description=(
+        "특허심판원 심판(거절결정불복·무효·취소·권리범위확인 등)과 그 뒤 소송 단계를 확인하는 도구. 특허·실용·디자인·상표 모두.\n"
+        "application_number를 주면 그 출원에 걸린 심판 목록(심판번호·종류·상태·청구인·피청구인·심결문 유무)을, "
+        "trial_number(2018당1043, 2024원123 또는 13자리 2018100001043)를 주면 심판 상세를 돌려준다: 심판 종류, 상태, 청구일, "
+        "청구취지, 심결 주문·일자, 확정 상태·결과·일자, 사건의 표시, 청구인·피청구인과 대리인, 관련 심판. "
+        "include_history=true면 심판 서류 이력도 붙인다. 심결문 PDF는 kr_trial_download로 받는다."
+    ),
+)
+async def kr_trials(
+    application_number: Annotated[str | None, Field(description="출원번호(특허·실용·디자인·상표). 그 출원의 심판 목록")] = None,
+    trial_number: Annotated[str | None, Field(description="심판번호. 예: 2018당1043, 2018100001043")] = None,
+    include_history: Annotated[bool, Field(description="심판 서류 이력(청구서·답변서·심결 등) 포함 여부")] = False,
+) -> dict[str, Any]:
+    return await service.kr_trials(application_number, trial_number, include_history)
+
+
+@local_kipris_tool(
+    name="kr_trial_download",
+    title="심결문 PDF 저장 (KIPRIS)",
+    annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=True),
+    description=(
+        "특허심판원 심결문 PDF를 사건폴더에 저장할 때 쓰는 도구. 심판번호(2018당1043 또는 13자리)를 넣는다.\n"
+        "파일 이름: {label}_KR_trial_{13자리 심판번호}.pdf. 같은 이름의 파일이 있으면 덮어쓰지 않는다. "
+        "진행 중이거나 공개되지 않은 심결문은 받을 수 없다. save_dir은 허용 폴더 아래의 절대경로만 받는다."
+    ),
+)
+async def kr_trial_download(
+    trial_number: Annotated[str, Field(description="심판번호. 예: 2018당1043")],
+    save_dir: Annotated[str | None, Field(description="저장할 폴더(절대경로, 허용 폴더 아래). 비우면 허용 폴더")] = None,
+    label: Annotated[str | None, Field(description="파일 이름 앞에 붙일 표시(영문·숫자)")] = None,
+) -> dict[str, Any]:
+    return await service.kr_trial_download(trial_number, save_dir, label)
+
+
+@kipris_tool(
+    name="kr_english_abstract",
+    title="한국 특허 영문초록 KPA (KIPRIS)",
+    annotations=READ_ONLY,
+    description=(
+        "한국 특허·실용 출원의 영문 명칭·영문 초록·영문 출원인·발명자·IPC를 확인하는 도구(한국특허정보원 KPA). "
+        "해외 대리인 서신이나 영문 보고서에 한국 문헌을 소개할 때 쓴다. 입력은 출원번호(10-2020-0168607). "
+        "공개 직후 문헌은 아직 KPA가 없을 수 있다."
+    ),
+)
+async def kr_english_abstract(application_number: KrApplicationNumber) -> dict[str, Any]:
+    return await service.kr_english_abstract(application_number)
 
 
 @mcp.tool(

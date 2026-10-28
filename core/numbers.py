@@ -14,9 +14,20 @@ from .errors import AMBIGUOUS_NUMBER, INVALID_INPUT, PatentApiError
 
 RefType = Literal["publication", "application"]
 
-# 한국 출원번호 앞 두 자리(권리 종류). 특허·실용신안만 다룬다.
+# 한국 출원번호 앞 두 자리(권리 종류). 특허 도구는 특허·실용신안만 다룬다.
 _KR_RIGHT_CODES = {"10": "특허", "20": "실용신안"}
-_KR_OTHER_RIGHT_CODES = {"30": "디자인", "40": "상표", "41": "상표", "45": "상표"}
+# 상표: 40 상표, 41 서비스표, 42 업무표장, 43 단체표장, 44 지리적표시단체표장, 45 상표·서비스표, 47 증명표장,
+# 48 지리적증명표장(KIPRIS 상표 검색 설명서). 71-2001-0000131처럼 7x로 시작하는 상표 출원도 있다(2026-10 실측).
+_KR_OTHER_RIGHT_CODES = {"30": "디자인", **{c: "상표" for c in ("40", "41", "42", "43", "44", "45", "47", "48")}}
+_TM_TOOLS_HINT = "상표는 kr_tm_search·kr_tm_biblio·kr_tm_download로 조회합니다(KIPRIS '상표 출원 속보' 상품, 설정에서 켜야 보임)."
+
+
+def _other_right_error(raw: str, right: str) -> PatentApiError:
+    """특허 도구에 디자인·상표 번호를 넣었을 때의 오류."""
+    name = _KR_OTHER_RIGHT_CODES[right]
+    if name == "상표":
+        return PatentApiError(INVALID_INPUT, f"'{raw}'는 상표 번호입니다. 이 도구는 특허·실용신안만 조회합니다. {_TM_TOOLS_HINT}")
+    return PatentApiError(INVALID_INPUT, f"'{raw}'는 {name} 번호입니다. 이 도구는 특허·실용신안만 조회합니다.")
 
 # 종류코드: 영문 1자 + 숫자 0~1자 (A, A1, B1, U, Y1 ...)
 _KIND_RE = r"[A-Z][0-9]?"
@@ -95,10 +106,7 @@ def normalize_kr_application_number(raw: str) -> str:
 
     right = digits[:2]
     if right in _KR_OTHER_RIGHT_CODES:
-        raise PatentApiError(
-            INVALID_INPUT,
-            f"'{raw}'는 {_KR_OTHER_RIGHT_CODES[right]} 번호입니다. 이 도구는 특허·실용신안만 조회합니다.",
-        )
+        raise _other_right_error(raw, right)
 
     if len(digits) == 9 and right in _KR_RIGHT_CODES:
         raise PatentApiError(
@@ -131,7 +139,7 @@ def normalize_kr_registration_number(raw: str) -> str:
         digits = "".join(parts)
     right = digits[:2]
     if right in _KR_OTHER_RIGHT_CODES:
-        raise PatentApiError(INVALID_INPUT, f"'{raw}'는 {_KR_OTHER_RIGHT_CODES[right]} 번호입니다. 이 도구는 특허·실용신안만 조회합니다.")
+        raise _other_right_error(raw, right)
     if right not in _KR_RIGHT_CODES:
         raise PatentApiError(INVALID_INPUT, f"'{raw}'는 한국 특허·실용 등록번호 형식이 아닙니다. 예: 10-1234567")
     if len(digits) == 9:
@@ -147,6 +155,143 @@ def normalize_kr_registration_number(raw: str) -> str:
 def format_kr_registration(digits13: str) -> str:
     """'1030280320000' → '10-3028032'"""
     return f"{digits13[:2]}-{digits13[2:9]}"
+
+
+# ---------------------------------------------------------------------------
+# 한국 상표 번호 (KIPRIS 상표 출원 속보 입력용)
+# ---------------------------------------------------------------------------
+
+TmNumberKind = Literal["application", "registration"]
+RightKind = Literal["patent", "design", "trademark"]
+_TM_EXAMPLE = "출원번호 예: 40-2025-0013566, 등록번호 예: 40-2577730"
+_DS_EXAMPLE = "출원번호 예: 30-2020-0056188, 등록번호 예: 30-1149108"
+_ANY_EXAMPLE = "출원번호 예: 10-2020-0168607(특허), 30-2020-0056188(디자인), 40-2025-0013566(상표)"
+
+
+def kr_right_kind(digits: str) -> RightKind | None:
+    """번호 앞 두 자리 → 권리 종류. 10·20 특허·실용, 30 디자인, 40~79 상표(서비스표·단체표장·지정상품 추가 등)."""
+    right = digits[:2]
+    if right in _KR_RIGHT_CODES:
+        return "patent"
+    if right == "30":
+        return "design"
+    if right.isdigit() and 40 <= int(right) <= 79:
+        return "trademark"
+    return None
+
+
+def _kr_number_parts(raw: str, example: str) -> tuple[TmNumberKind, str]:
+    """권리 종류와 무관하게 출원번호(XX-YYYY-NNNNNNN) 또는 등록번호(XX-NNNNNNN)를 13자리로.
+
+    등록번호는 2 + 7자리 + 0000. '제40-2577730호'처럼 '제…호'를 붙여도 된다.
+    13자리 숫자는 3~6번째가 연도면 출원번호, 아니고 0000으로 끝나면 등록번호로 본다.
+    """
+    s = _clean(raw)
+    s = re.sub(r"^KR\s*[-.]?\s*", "", s)
+    s = re.sub(r"^제\s*", "", s)
+    s = re.sub(r"\s*호$", "", s)
+    if not re.fullmatch(r"[0-9\s\-./]+", s):
+        raise PatentApiError(INVALID_INPUT, f"'{raw}'는 한국 번호 형식이 아닙니다. {example}")
+    parts = [p for p in re.split(r"[\s\-./]+", s) if p]
+    kind: TmNumberKind
+    if len(parts) == 3 and len(parts[0]) == 2 and len(parts[1]) == 4 and 1 <= len(parts[2]) <= 7:
+        kind, digits = "application", parts[0] + parts[1] + parts[2].zfill(7)
+    elif len(parts) in (2, 3) and len(parts[0]) == 2 and len(parts[1]) <= 7 and (len(parts) == 2 or parts[2] == "0000"):
+        kind, digits = "registration", parts[0] + parts[1].zfill(7) + "0000"
+    elif len(parts) == 1 and len(parts[0]) == 9:
+        kind, digits = "registration", parts[0] + "0000"
+    elif len(parts) == 1 and len(parts[0]) == 13:
+        d = parts[0]
+        if _valid_year(d[2:6]):
+            kind, digits = "application", d
+        elif d.endswith("0000"):
+            kind, digits = "registration", d
+        else:
+            raise PatentApiError(INVALID_INPUT, f"'{raw}'는 한국 번호 형식이 아닙니다. {example}")
+    else:
+        raise PatentApiError(INVALID_INPUT, f"'{raw}'는 한국 번호 형식이 아닙니다. {example}")
+    if kind == "application" and not _valid_year(digits[2:6]):
+        raise PatentApiError(INVALID_INPUT, f"'{raw}'의 연도 부분({digits[2:6]})이 이상합니다. {example}")
+    return kind, digits
+
+
+def normalize_kr_tm_number(raw: str) -> tuple[TmNumberKind, str]:
+    """한국 상표 번호 → ('application', 13자리) 또는 ('registration', 13자리: 2 + 7자리 + 0000).
+
+    출원번호(마드리드 국제등록의 국내 참조번호 40-YYYY-7NNNNNN 포함): '40-2025-0013566', '4020250013566', 'KR 40-2025-0013566'
+    등록번호: '40-2577730', '제40-2577730호', '402577730', '4025777300000', '40-2577730-0000'
+    출원공고번호·등록공고번호는 출원번호와 모양이 같아 가려낼 수 없으므로 받지 않는다(출원번호로 본다).
+    """
+    kind, digits = _kr_number_parts(raw, _TM_EXAMPLE)
+    right = kr_right_kind(digits)
+    if right == "patent":
+        raise PatentApiError(
+            INVALID_INPUT,
+            f"'{raw}'는 {_KR_RIGHT_CODES[digits[:2]]} 번호입니다. 상표 도구에는 상표 번호(40-…)를 넣고, "
+            "특허·실용신안은 kr_biblio(출원번호)·ep_biblio(공개·등록번호)로 조회하세요.",
+        )
+    if right == "design":
+        raise PatentApiError(INVALID_INPUT, f"'{raw}'는 디자인 번호입니다. 디자인은 kr_ds_biblio·kr_ds_search·kr_ds_download로 조회합니다.")
+    if right is None:
+        raise PatentApiError(INVALID_INPUT, f"'{raw}'는 한국 상표 번호 형식이 아닙니다(40~48로 시작). {_TM_EXAMPLE}")
+    return kind, digits
+
+
+def normalize_kr_ds_number(raw: str) -> tuple[TmNumberKind, str]:
+    """한국 디자인 번호 → ('application', 13자리) 또는 ('registration', 13자리: 30 + 7자리 + 0000).
+
+    출원번호: '30-2020-0056188', '3020200056188'. 등록번호: '30-1149108', '제30-1149108호', '3011491080000'.
+    공개번호·공고번호는 출원번호와 모양이 같아 받지 않는다(출원번호로 본다).
+    """
+    kind, digits = _kr_number_parts(raw, _DS_EXAMPLE)
+    right = kr_right_kind(digits)
+    if right == "patent":
+        raise PatentApiError(
+            INVALID_INPUT,
+            f"'{raw}'는 {_KR_RIGHT_CODES[digits[:2]]} 번호입니다. 디자인 도구에는 디자인 번호(30-…)를 넣고, "
+            "특허·실용신안은 kr_biblio(출원번호)·ep_biblio(공개·등록번호)로 조회하세요.",
+        )
+    if right == "trademark":
+        raise PatentApiError(INVALID_INPUT, f"'{raw}'는 상표 번호입니다. {_TM_TOOLS_HINT}")
+    if right is None:
+        raise PatentApiError(INVALID_INPUT, f"'{raw}'는 한국 디자인 번호 형식이 아닙니다(30으로 시작). {_DS_EXAMPLE}")
+    return kind, digits
+
+
+def _starts_with_patent_code(raw: str) -> bool:
+    body = re.sub(r"^KR", "", _clean(raw))
+    return re.sub(r"\D", "", body)[:2] in _KR_RIGHT_CODES
+
+
+def normalize_kr_application_any(raw: str) -> tuple[RightKind, str]:
+    """특허·실용·디자인·상표 출원번호 → (권리 종류, 13자리). 특허·실용은 기존 규칙·안내를 그대로 쓴다."""
+    if _starts_with_patent_code(raw):
+        return "patent", normalize_kr_application_number(raw)
+    kind, digits = _kr_number_parts(raw, _ANY_EXAMPLE)
+    right = kr_right_kind(digits)
+    if right is None:
+        raise PatentApiError(INVALID_INPUT, f"'{raw}'는 한국 출원번호 형식이 아닙니다. {_ANY_EXAMPLE}")
+    if kind != "application":
+        raise PatentApiError(
+            INVALID_INPUT, f"'{raw}'는 등록번호로 보입니다. 출원번호(XX-YYYY-NNNNNNN)를 넣어 주세요. {_ANY_EXAMPLE}"
+        )
+    return right, digits
+
+
+def normalize_kr_registration_any(raw: str) -> tuple[RightKind, str]:
+    """특허·실용·디자인·상표 등록번호 → (권리 종류, 13자리: 2 + 7자리 + 0000)."""
+    if _starts_with_patent_code(raw):
+        return "patent", normalize_kr_registration_number(raw)
+    example = "등록번호 예: 10-3028032(특허), 30-1149108(디자인), 40-2577730(상표)"
+    kind, digits = _kr_number_parts(raw, example)
+    right = kr_right_kind(digits)
+    if right is None:
+        raise PatentApiError(INVALID_INPUT, f"'{raw}'는 한국 등록번호 형식이 아닙니다. {example}")
+    if kind != "registration":
+        raise PatentApiError(
+            INVALID_INPUT, f"'{raw}'는 출원번호 모양입니다. 등록번호(XX-NNNNNNN)를 넣거나 application_number에 넣어 주세요."
+        )
+    return right, digits
 
 
 # ---------------------------------------------------------------------------
@@ -270,7 +415,7 @@ def normalize_ops_number(raw: str, ref_type: RefType | None = None) -> OpsRefere
 def _normalize_kr_ops(raw: str, digits: str, kind: str | None, ref_type: RefType | None) -> OpsReference:
     right = digits[:2]
     if right in _KR_OTHER_RIGHT_CODES:
-        raise PatentApiError(INVALID_INPUT, f"'{raw}'는 {_KR_OTHER_RIGHT_CODES[right]} 번호입니다. 특허·실용신안만 조회합니다.")
+        raise _other_right_error(raw, right)
 
     if len(digits) == 13 and right in _KR_RIGHT_CODES and _valid_year(digits[2:6]):
         # 10-YYYY-NNNNNNN: 출원번호와 공개번호가 같은 모양이다.

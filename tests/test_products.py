@@ -168,6 +168,12 @@ def test_tools_registered_only_for_enabled_products():
     assert tools("all") == ops_tools | {
         "kr_biblio", "kr_search", "kr_exam_documents", "kr_claim_history", "kr_deadlines",
         "kr_registration", "kr_citations", "kr_legal_history", "kr_family",
+        "kr_tm_search", "kr_tm_biblio", "kr_tm_download",
+        "kr_ds_search", "kr_ds_biblio", "kr_ds_download", "kr_trials", "kr_trial_download", "kr_english_abstract",
+    }
+    assert tools("trademark") == ops_tools | {"kr_biblio", "kr_search", "kr_tm_search", "kr_tm_biblio", "kr_tm_download"}
+    assert tools("design,trial,kpa") == ops_tools | {
+        "kr_biblio", "kr_search", "kr_ds_search", "kr_ds_biblio", "kr_ds_download", "kr_trials", "kr_trial_download", "kr_english_abstract",
     }
 
 

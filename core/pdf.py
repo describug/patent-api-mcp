@@ -159,7 +159,7 @@ def save_new(directory: Path, name: str, data: bytes, root: Path) -> Path:
         raise
     except OSError as e:
         raise PatentApiError(
-            E.FILE_ERROR, f"PDF를 저장하지 못했습니다({type(e).__name__}: {directory}). 폴더 권한을 확인해 주세요."
+            E.FILE_ERROR, f"파일을 저장하지 못했습니다({type(e).__name__}: {directory}). 폴더 권한을 확인해 주세요."
         ) from None
     finally:
         try:

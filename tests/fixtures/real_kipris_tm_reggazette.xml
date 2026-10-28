@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+
+
+
+<response>
+	<header>
+		<resultCode>00</resultCode>
+		<resultMsg>success</resultMsg>
+	</header>
+	<body>
+		<items>
+			<trademarkRegGazetteInfo>
+				<path>http://plus.kipris.or.kr/openapi/fileToss.jsp?arg=08000f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f</path>
+				<pdfName>4020250013566.pdf</pdfName>
+			</trademarkRegGazetteInfo>
+		</items>
+	</body>
+</response>

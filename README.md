@@ -4,7 +4,7 @@ KIPRIS Plus(한국)와 EPO OPS(유럽특허청)를 하나의 MCP 서버로 감�
 Claude 데스크톱 앱과 Claude Code에 **한 번만** 등록해 모든 프로젝트에서 쓴다.
 API 키는 들어 있지 않다 — 쓰는 사람이 각자 무료로 발급받아 넣는다.
 
-용도: 인용문헌·대응 출원의 서지, 패밀리, 법적 상태, 청구항 확인, 공개 문헌 검색(한국·해외), 공보 원본 PDF를 사건폴더에 저장. (선택) 한국 출원의 심사 서류·청구항 변동·등록사항 등 OA 대응 자료.
+용도: 인용문헌·대응 출원의 서지, 패밀리, 법적 상태, 청구항 확인, 공개 문헌 검색(한국·해외), 공보 원본 PDF를 사건폴더에 저장. (선택) 한국 출원의 심사 서류·청구항 변동·등록사항 등 OA 대응 자료, 한국 상표·디자인 검색·서지·공보, 심판사항·심결문, 영문초록(KPA).
 
 ## 도구
 
@@ -30,13 +30,17 @@ KIPRIS Plus는 상품마다 따로(무료) 신청한다. 신청한 상품을 설
 | 설정 이름 | KIPRIS 상품 | 도구 | 하는 일 | KIPRIS 호출 |
 |---|---|---|---|---|
 | `publication` | 특허·실용 공개·등록공보 | `kr_biblio`, `kr_search`, `pdf_download`(한국 전문) | 위 표 | 1회(`pdf_download`는 1~2회) |
-| `opinion` · `rejection` · `allowance` | 의견제출통지서 · 거절결정서 · 등록결정서 | `kr_exam_documents` | 서류별 발송일·제출기한, 심사 대상 청구항, 거절이유 표(부분·법조항), 구체적 거절이유 본문, 본문에서 뽑은 인용발명, 등록결정 내용. `kinds`·`send_number`로 좁힘 | 종류당 1~4회 |
+| `opinion` · `rejection` · `allowance` | 의견제출통지서 · 거절결정서 · 등록결정서 | `kr_exam_documents` | 서류별 발송일·제출기한, 심사 대상 청구항, 거절이유 표(부분·법조항), 구체적 거절이유 본문, 본문에서 뽑은 인용발명, 등록결정 내용. `kinds`·`send_number`로 좁힘. **디자인(30-)·상표(40-) 출원도 받음** | 종류당 1~4회 |
 | `claim_history` | 청구항 변동 이력 | `kr_claim_history` | 출원서·보정서마다 신규·수정·삭제 청구항 번호와 남은 청구항 수. `claim`을 주면 그 청구항의 판별 원문과 바뀐 부분(`[-삭제-]{+추가+}`) | 2회 |
 | `deadline` | 특허·실용 통지서 마감기한 | `kr_deadlines` | 통지서별 마감일·남은 날. ⚠️ 참고용(공식 기한관리 대체 불가, 대응 완료·연장 미반영, 공개 전 출원은 없을 수 있음) | 1회 |
-| `registration` | 등록사항 | `kr_registration` | 현재 권리자, 권리 이전, 존속기간 만료일, 소멸, 연차료 납부 기록(몇 년차까지). 출원번호로 넣으면 `kr_biblio` 서지에서 등록번호를 찾음 | 1회(+서지 1회) |
+| `registration` | 등록사항 | `kr_registration` | 현재 권리자, 권리 이전, 존속기간 만료일, 소멸, 등록료 납부 기록. **특허·실용·디자인·상표 모두**(상표는 갱신·통상사용권 등도, `classCode`·`goodsCount`로). 출원번호로 넣으면 그 권리의 서지에서 등록번호를 찾음 | 1회(+서지 1회) |
 | `citation` · `citing` | 특허·실용 인용문헌 · 피인용문헌 | `kr_citations` | 이 출원이 인용한 문헌(번호·국가·종류·발행일·구분) / 이 출원을 인용한 한국 출원 | 방향당 1회 |
-| `legal_status` | 법적 상태 이력(ST.27) | `kr_legal_history` | 출원~소멸 법적 상태 이벤트(WIPO ST.27 코드, 대분류, 국내 코드, 일자) | 1회 |
+| `legal_status` | 법적 상태 이력(ST.27) | `kr_legal_history` | 출원~소멸 법적 상태 이벤트(특허·실용: WIPO ST.27 코드·대분류·국내 코드·일자, **상표: 일자·코드·이름**). 디자인은 `kr_ds_biblio` 이력 | 1회 |
 | `family` | 특허 패밀리 | `kr_family` | 한국 출원번호로 DOCDB 패밀리(해외 공보번호·출원번호·일자) | 1회 |
+| `trademark` | 상표 출원 속보 | `kr_tm_search`, `kr_tm_biblio`, `kr_tm_download` | 한국 상표 검색·서지·공보 PDF·견본 이미지. 아래 「한국 상표」 참고 | 1회(등록번호로 넣으면 +1, `kr_tm_download` auto는 1~2회) |
+| `design` | 디자인 공보 | `kr_ds_search`, `kr_ds_biblio`, `kr_ds_download` | 한국 디자인 검색·서지(행정처리 이력 포함)·공보 PDF·도면 이미지. 아래 「한국 디자인」 참고 | 1회(등록번호로 넣으면 +1, auto는 1~2회) |
+| `trial` | 심판사항 | `kr_trials`, `kr_trial_download` | 출원번호로 심판 목록, 심판번호(2018당1043)로 청구취지·심결·확정·당사자·서류 이력, 심결문 PDF. 특허·실용·디자인·상표 모두 | 1~2회 |
+| `kpa` | 한국특허영문초록(KPA) | `kr_english_abstract` | 한국 특허·실용의 영문 명칭·초록·출원인·발명자·IPC(해외 대리인 서신용) | 1회 |
 
 - 입력은 한국 출원번호(`kr_registration`·`kr_deadlines`는 등록번호도). 같은 조회는 캐시(심사 서류·마감기한·청구항 이력·등록사항·법적 상태 1일, 인용·패밀리 7일).
 - **신청 상태 자동 반영:** KIPRIS에는 '신청한 상품 목록' API가 없다. 그래서 켠 상품을 처음 부를 때 응답으로 판단한다.
@@ -45,7 +49,65 @@ KIPRIS Plus는 상품마다 따로(무료) 신청한다. 신청한 상품을 설
   방금 신청했다면 `quota_status(recheck_products=true)`로 바로 풀 수 있다. 인증키를 바꾸면 기록은 무시된다.
   서버를 켤 때 상품을 미리 호출하지 않는다.
 - `quota_status`의 `kiprisProducts`: 상품별 켜짐(`enabled`)과 `신청됨`/`미신청`/`확인 안 함`.
-- 월 1,000회 무료 한도는 **신청한 상품 전체 합산**이다. 한 번에 여러 번 부르는 도구(`kr_exam_documents` 등, 표의 호출 수 참고)가 있으니 남은 양은 `quota_status`로 확인한다.
+- 월 1,000회 무료 한도는 상품 구분 없이 **실제 조회 횟수를 합산**한다(신청만으로는 줄지 않는다). 한 번에 여러 번 부르는 도구(`kr_exam_documents` 등, 표의 호출 수 참고)가 있으니 남은 양은 `quota_status`로 확인한다.
+
+### 한국 상표 (`kr_tm_search` · `kr_tm_biblio` · `kr_tm_download`)
+
+KIPRIS Plus **'상표 출원 속보'** 상품(`trademarkInfoSearchService`)을 신청하고 `trademark`를 켜면 나타난다.
+상표·서비스표·단체표장·증명표장·마드리드 국제등록 상표를 모두 다룬다. 디자인은 다루지 않는다.
+
+| 도구 | 입력 | 하는 일 | KIPRIS 오퍼레이션 |
+|---|---|---|---|
+| `kr_tm_search` | 상표명(부분 일치)·자유검색어·출원인·등록권자·상품류·유사군코드·비엔나 도형코드·국제등록번호·출원일 기간·권리 상태·쪽 | 출원번호·상표명·상태·상품류·출원인·등록권자·출원공고/등록/등록공고 번호와 일자·비엔나코드 목록(출원일 최신순, 한 쪽 최대 50건) | `getAdvancedSearch` |
+| `kr_tm_biblio` | 출원번호 또는 등록번호, 선택: `include_goods`(기본 true), `include_history` | 상표명(국문·영문), 상태·최종처분, 상표 구분, 번호·일자, 국제등록, 출원인·대리인, NICE 상품류, 지정상품(류·이름·유사군코드), 유사군코드, 비엔나코드, 부분거절 지정상품, 우선권, 원출원·관련 출원, 공보·견본 유무, 행정처리 이력 | `getBibliographyDetailInfoSearch`(+등록번호면 `getAdvancedSearch`) |
+| `kr_tm_download` | 출원번호 또는 등록번호, `part`=auto/registration/publication/image, `save_dir`, `label` | 등록공고상표공보·출원공고상표공보 PDF(글자층 있음) 또는 상표 견본 이미지(JPG)를 허용 폴더 아래에 저장. auto는 등록공고가 없으면 출원공고 | `trademarkRegGazetteInfo`(openapi/rest)·`getAnnFullTextInfoSearch`·`getSampleImageInfoSearch` |
+
+- **번호:** 출원번호 `40-2025-0013566`(`4020250013566`), 등록번호 `40-2577730`(`제40-2577730호`, `4025777300000`).
+  마드리드 국제등록 상표는 출원번호가 없고 국내 참조번호 `40-YYYY-7NNNNNN`(검색 결과의 `referenceNumber`)으로 조회한다.
+  출원공고번호·등록공고번호는 출원번호와 모양이 같아 받지 않는다(출원번호로 보고 조회한다). 특허 도구에 상표 번호를 넣으면 상표 도구를 쓰라고 안내한다.
+- **검색 구분 표시:** `getAdvancedSearch`는 권리 상태(출원·공고·등록·거절·소멸·취하·무효·포기), 상표 유형(상표·서비스표·업무표장·단체표장·증명표장·마드리드 등),
+  표장 구성(문자·도형·복합·소리·색채·입체 등) 세 묶음이 **각각 하나 이상 true**여야 한다. 한 묶음이라도 빠지면 `resultCode 10`이다(2026-10 실측).
+  그래서 상표 유형·표장 구성은 항상 전부 켜고, 권리 상태는 `statuses`로 고른 것만(비우면 전부) 켠다.
+- **여러 값:** `classes`·`similarity_codes`·`vienna_codes`에 여러 개를 넣으면 `+`로 묶어 그중 하나라도 맞는 것을 찾는다(`09+28` = 09류 49건 + 28류 7건 − 겹침 1건 = 55건, 실측).
+- **검색어 전송:** 검색어는 KIPRIS 서버로 간다(KIPRIS 웹 검색과 같음).
+- **캐시:** 검색 1일, 서지 1일(상태·행정처리가 자주 바뀜). 공보·견본 주소는 캐시하지 않는다. 파일 내려받기는 호출 수에 넣지 않는다.
+- **파일 이름:** `{label}_KR{출원번호}_TM_registration.pdf` / `_TM_publication.pdf` / `_TM_image.jpg`(견본이 여러 장이면 `_TM_image1.jpg` …).
+  허용 폴더·덮어쓰기 거부·반쪽 파일 없음은 `pdf_download`와 같다. 원격 서버 모드에서는 `kr_tm_download`를 등록하지 않는다.
+- **한계:** 정정공보는 받지 않는다. 지정상품이 200개를 넘으면 앞 200개만 담는다(전체는 공보 PDF로).
+
+### 한국 디자인 (`kr_ds_search` · `kr_ds_biblio` · `kr_ds_download`)
+
+KIPRIS Plus **'디자인 공보'** 상품(`designInfoSearchService`)을 신청하고 `design`을 켜면 나타난다.
+
+| 도구 | 입력 | 하는 일 | KIPRIS 오퍼레이션 |
+|---|---|---|---|
+| `kr_ds_search` | 물품명칭·자유검색어·출원인·창작자·디자인권자·디자인분류(여러 개는 OR)·출원일 기간·권리 상태(공개·공고·등록·거절·소멸·취하·무효·포기)·쪽 | 출원번호·물품명칭·상태·디자인분류·출원인·창작자·번호와 일자 목록(출원일 최신순) | `getAdvancedSearch` |
+| `kr_ds_biblio` | 출원번호 또는 등록번호, 선택: `include_history` | 물품명칭, 상태·최종처분, 번호·일자, 디자인분류, 부분·관련·복수·비밀디자인 여부, 출원인·창작자·대리인, 창작의 요점·창작 내용, 도면 수, 우선권, 공보 유무, 행정처리 이력 | `getBibliographyDetailInfoSearch` |
+| `kr_ds_download` | 출원번호 또는 등록번호, `part`=auto/registration/opening/image | 등록디자인공보·공개디자인공보 PDF(글자층 있음) 또는 도면 이미지 전부(JPG) | `designRegistrationGazetteInfo`·`designOpeningGazetteInfo`(openapi/rest)·`getSixImageInfoSearch` |
+
+- 검색 구분 표시: 권리 상태·디자인 종류(관련·부분·기타) 표시를 하나도 안 주면 `resultCode 10`이다(실측). 디자인 종류는 항상 전부 켜고 상태는 `statuses`로 고른다.
+- 행정처리 이력은 같은 서류가 겹쳐 오므로 하나로 줄인다. '디자인 행정처리 이력' 상품은 서지에 이미 이력이 있어 따로 쓰지 않는다.
+- 디자인의 법적 상태(`kr_legal_history`)는 KIPRIS 자료가 최근 출원까지 채워져 있지 않아(2026-10 실측) 조회하지 않고 서지 이력을 쓴다.
+- 파일 이름: `{label}_KR{출원번호}_DS_registration.pdf` / `_DS_opening.pdf` / `_DS_M001_000.jpg`(디자인 일련번호_도면 순서).
+
+### 심판사항 (`kr_trials` · `kr_trial_download`)
+
+KIPRIS Plus **'심판사항'** 상품(`judgmentInfoSearchService`)을 신청하고 `trial`을 켜면 나타난다. 특허·실용·디자인·상표 모두.
+
+- `kr_trials(application_number=…)`: 그 출원에 걸린 심판 목록(`applicationNumberSearchInfo`).
+- `kr_trials(trial_number=…)`: 심판번호 `2018당1043`(문자번호 검색 1회로 13자리를 찾음) 또는 13자리 `2018100001043` →
+  심판 종류·상태·청구일·청구취지·심결 주문과 일자·확정(상태·결과·일자)·사건의 표시·청구인·피청구인과 대리인(주소는 뺌)·관련 심판, 선택: 서류 이력.
+- `kr_trial_download`: 심결문 PDF(`getJudDocumentInfoSearch`)를 `{label}_KR_trial_{13자리}.pdf`로 저장. 공개되지 않은 심결문은 받지 않는다.
+
+### 영문초록 (`kr_english_abstract`)
+
+KIPRIS Plus **'한국특허영문초록(KPA)'** 상품을 신청하고 `kpa`를 켜면 나타난다. 출원번호로 영문 명칭·영문 초록·영문 출원인·발명자·IPC·공개/등록번호를 돌려준다(`KpaBibliographicService/bibliographicInfo`). 초록 끝의 `COPYRIGHT KIPO` 표시는 원문 그대로다.
+
+### 공통 상품의 상표·디자인 지원
+
+의견제출통지서·거절결정서·등록결정서·등록사항·법적 상태 이력은 KIPRIS 분류가 '공통'이라 디자인·상표 자료도 들어 있다.
+`kr_exam_documents`·`kr_registration`·`kr_legal_history`가 30-(디자인)·40-(상표) 번호도 받는다(특허와 같은 오퍼레이션, 2026-10 실측).
+상표 법적 상태의 KIPRIS 설명문(legalStatusComment)은 개정이 반영되지 않은 곳이 있어(예: 이의신청기간을 아직 '2개월'로 적음) 넘기지 않는다.
 
 ### 공보 원본 PDF (`pdf_download`)
 
@@ -107,6 +169,9 @@ pdf_download(number="EP1000000B1", part="drawings", save_dir="/…/사건폴더/
 | `EP1234567A1`, `US 2026/0123456 A1`, `WO2026/012345` | OPS 공개번호 |
 | `JPS60012345A`, `JP S60-012345 A`, `JPH10123456A` | 2000년 이전 일본 번호(연호 S 쇼와·H 헤이세이·T 다이쇼): OPS `JP.S60012345.A` |
 | `26123456.7`, `EP26123456` | `ep_register`: EP 출원번호(다른 OPS 도구는 `number_type='application'`) |
+| `40-2025-0013566`, `40-2577730`, `제40-2577730호` | 상표 도구(`kr_tm_*`): 상표 출원번호·등록번호 |
+| `30-2020-0056188`, `30-1149108` | 디자인 도구(`kr_ds_*`): 디자인 출원번호·등록번호 |
+| `2018당1043`, `2018100001043` | `kr_trials`·`kr_trial_download`: 심판번호 |
 
 한국 `10-YYYY-NNNNNNN`은 출원번호와 공개번호가 같은 모양이라, OPS 도구에서는 종류코드(`A`)를 붙이거나
 `number_type`(`publication`/`application`)을 지정해야 한다. 추측하지 않고 `AMBIGUOUS_NUMBER`로 돌려준다.
@@ -230,6 +295,8 @@ uv run pytest
 - 해외 검색(`ep_search`): CQL 조립·따옴표/괄호 무력화, 실제 응답(`real_ops_search.xml`, 0건 `real_ops_search_nodata.xml`) 파싱, 쪽 범위(최대 100건·2000건), 스로틀 안내, 한도 오류 재시도 안 함(`tests/test_search.py`)
 - 다시 묻기: JP 연호 후보, 틀린 종류코드 → 종류코드 없이, 공개 직후 안내(`tests/test_fallback.py`, 실제 응답 `real_ops_biblio_epodoc.xml`·`real_ops_biblio_jp_era.xml`·`real_ops_images_jp_era.xml`)
 - EP Register(`ep_register`): 실제 응답(`real_ops_register.xml`, 없음 `real_ops_register_nodata.xml`) 파싱, 출원/공개번호 → 경로, 인용문헌이 빈 경우 안내, 캐시·`opsThrottle`(`tests/test_register.py`)
+- 공통 상품의 상표·디자인, 심판사항, KPA, 디자인: 실제 응답(`real_kipris_tm_{opinion,rejection,allowance}_*`·`real_kipris_tm_registration`·`real_kipris_tm_legal_history`·`real_kipris_trial_*`·`real_kipris_kpa`·`real_kipris_ds_*`) 파싱, 권리 공통 번호 해석, 등록사항 표기 바꾸기, 심판 문자번호, 디자인 검색 인자·공보 auto·도면 저장(`tests/test_kipris_more.py`)
+- 한국 상표: 실제 응답(`real_kipris_tm_*.xml`: 검색·등록번호 검색·마드리드, 서지·마드리드·자료 없음, 공고전문·등록공고공보·견본, 구분 표시 누락 오류) 파싱, 번호 해석, 검색 인자(구분 표시 세 묶음·`+` 묶음), 등록번호→출원번호, 공보 auto 순서·덮어쓰기 거부·견본 저장, 미신청 안내(`tests/test_trademark.py`)
 - 공보 원본 PDF: 실제 응답(`real_kipris_fulltext_*.xml`, `real_ops_images*.xml`, `real_ops_biblio_kr.xml`) 파싱, 파일 이름, 허용 폴더 밖·`..`·심볼릭 링크 거부, 덮어쓰기 거부, 쪽 합치기, 모호한 종류코드 후보, KIPRIS→OPS 넘어가기, 속도 조절(`tests/test_pdf.py`)
 - MCP Inspector로 도구 목록 확인: 위 데스크톱 앱 설정과 같은 내용을 `mcp.json`으로 저장한 뒤
 
@@ -256,6 +323,8 @@ core/            MCP를 모르는 계층 — B단계 원격 서버가 그대로 
   service.py     업무 단위 조회: 캐시·한도·응답 틀
   kipris.py      KIPRIS Plus 호출·파싱(공개·등록공보)
   kipris_docs.py KIPRIS 추가 상품 응답 파싱(심사 서류·청구항 이력·등록사항 등)
+  kipris_tm.py   KIPRIS 상표 출원 속보: 검색 구분 표시·응답 파싱(검색·서지·공보·견본)
+  kipris_ds.py   KIPRIS 디자인 공보: 검색 구분 표시·응답 파싱(검색·서지·공보·도면)
   products.py    KIPRIS 상품 목록·설정(어떤 상품의 도구를 켤지)
   ops.py         EPO OPS 인증·호출·파싱
   numbers.py     번호 정규화
@@ -277,5 +346,8 @@ manifest.json    Claude 데스크톱 확장(.mcpb) 정의 — 키 입력칸·PDF
 > 공개된 기술 주제의 해외 문헌은 ep_search로, 한국 문헌은 kr_search로 찾는다(출원 전 사건 내용은 넣지 않는다).
 > 유럽 출원의 진행 상태·검색보고서·인용문헌(X/Y/A)·분할 관계는 ep_register로 확인한다.
 > 인용문헌 공보 원본 PDF가 필요하면 pdf_download로 사건폴더에 받는다(label에 D1 등).
+> 한국 상표는 kr_tm_search(상표명·상품류·유사군)로 찾고, kr_tm_biblio로 지정상품·유사군을, kr_tm_download로 공보·견본을 받는다.
+> 한국 디자인은 kr_ds_search·kr_ds_biblio·kr_ds_download로, 심판은 kr_trials(출원번호 또는 2018당1043)·kr_trial_download로 본다.
+> 해외 대리인 서신에 한국 문헌을 소개할 때는 kr_english_abstract의 영문 명칭·초록을 쓴다.
 > kr_deadlines의 기한은 참고만 하고 기한관리 시스템으로 확인한다. 도구 결과의 번호·날짜는 그대로 옮기고, 도구가 "자료 없음"을 돌려주면
 > 추정해서 채우지 않고 그 사실을 적는다. 출원 전 사건의 발명 내용을 검색어로 보내지 않는다.

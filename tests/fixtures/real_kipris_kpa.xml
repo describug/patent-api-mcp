@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+
+
+
+<response>
+	<header>
+		<resultCode></resultCode>
+		<resultMsg></resultMsg>
+	</header>
+	<body>
+		<items><bibliographicInfo>
+			<bibliographicSummaryInfo>
+				<inventionTitle>METHOD FOR CHARGING MULTIPLE BATTERIES AND ELECTRONIC DEVICE ADOPTING SAME</inventionTitle>
+				<usKind></usKind>
+				<usNo></usNo>
+				<patTpcd>A</patTpcd>
+				<applicationNumber>202000168607</applicationNumber>
+				<applicationDate>20201204</applicationDate>
+				<publicationDate>20220613</publicationDate>
+				<publicationNumber>1020220079145</publicationNumber>
+				<issueDate> </issueDate>
+				<registerNumber> </registerNumber>
+				<registerDate> </registerDate>
+				<imageStandardCode>S10301</imageStandardCode>
+				<pubFg></pubFg>
+				<repubFg></repubFg>
+			</bibliographicSummaryInfo>
+			<ipcInfo>
+				<ipcCd>H02J 7/00</ipcCd>
+				<ipcVersion>Ver. 8 (2006.01.01)</ipcVersion>
+			</ipcInfo>
+			<ipcInfo>
+				<ipcCd>G01R 19/165</ipcCd>
+				<ipcVersion>Ver. 8 (2006.01.01)</ipcVersion>
+			</ipcInfo>
+			<ipcInfo>
+				<ipcCd>G01R 31/382</ipcCd>
+				<ipcVersion>Ver. 0</ipcVersion>
+			</ipcInfo>
+			<ipcInfo>
+				<ipcCd>H01M 10/44</ipcCd>
+				<ipcVersion>Ver. 8 (2006.01.01)</ipcVersion>
+			</ipcInfo>
+			<summation>
+				<astrtCont>The present invention provides an electronic device that prevents overcurrent and overvoltage of multiple batteries, which are included in the electronic device and charged by one charger through different charging paths, thereby shortening the time required for all the batteries to be fully charged. The electronic device according to one embodiment of the present disclosure includes: a charger; a first battery pack connected to the charger through a first path; a second battery pack connected to the charger through a second path having a higher impedance than the first path; and a processor electrically connected to the charger, the first battery pack, and the second battery pack. The processor is configured to activate a constant current function of a first load switch included in the first battery pack when a first condition is satisfied, and controls the charger so that an output current of the charger is reduced until the constant current function of the first load switch is deactivated. In addition to this, various embodiments understood through the specification are possible.COPYRIGHT KIPO 2023</astrtCont>
+			</summation>
+			<applicantInfo>
+				<applicantName>SAMSUNG ELECTRONICS CO., LTD.</applicantName>
+				<applicantAddress/>
+				<applicantCountry>KR</applicantCountry>
+			</applicantInfo>
+			<inventorsInfo>
+				<inventorName>CHOI HANGSEOK</inventorName>
+				<inventorAddress/>
+				<inventorCountry> </inventorCountry>
+			</inventorsInfo>
+			<legalStatusInfo>
+				<receiptNumber>1-1-2020-1316080-16</receiptNumber>
+				<receiptDate>2020.12.04</receiptDate>
+				<documentName>[특허출원]특허출원서</documentName>
+				<documentEngName>[Patent Application] Patent Application</documentEngName>
+				<commonCodeName>수리 (Accepted) </commonCodeName>
+			</legalStatusInfo>
+			<legalStatusInfo>
+				<receiptNumber>1-1-2023-1234864-18</receiptNumber>
+				<receiptDate>2023.11.08</receiptDate>
+				<documentName>[심사청구]심사청구서·우선심사신청서</documentName>
+				<documentEngName> </documentEngName>
+				<commonCodeName>수리 (Accepted) </commonCodeName>
+			</legalStatusInfo>
+			<legalStatusInfo>
+				<receiptNumber>9-5-2025-0882602-21</receiptNumber>
+				<receiptDate>2025.09.11</receiptDate>
+				<documentName>의견제출통지서</documentName>
+				<documentEngName>Notification of reason for refusal</documentEngName>
+				<commonCodeName>발송처리완료 (Completion of Transmission) </commonCodeName>
+			</legalStatusInfo>
+			<legalStatusInfo>
+				<receiptNumber>1-1-2026-0029153-91</receiptNumber>
+				<receiptDate>2026.01.08</receiptDate>
+				<documentName>[명세서등 보정]보정서</documentName>
+				<documentEngName>[Amendment to Description, etc.] Amendment</documentEngName>
+				<commonCodeName>보정승인간주 (Regarded as an acceptance of amendment) </commonCodeName>
+			</legalStatusInfo>
+			<legalStatusInfo>
+				<receiptNumber>1-1-2026-0029147-16</receiptNumber>
+				<receiptDate>2026.01.08</receiptDate>
+				<documentName>[거절이유 등 통지에 따른 의견]의견서·답변서·소명서</documentName>
+				<documentEngName> </documentEngName>
+				<commonCodeName>수리 (Accepted) </commonCodeName>
+			</legalStatusInfo>
+			<legalStatusInfo>
+				<receiptNumber>4-1-2026-5240222-79</receiptNumber>
+				<receiptDate>2026.07.01</receiptDate>
+				<documentName>특허고객번호 정보변경(경정)신고서·정정신고서</documentName>
+				<documentEngName> </documentEngName>
+				<commonCodeName>수리 (Accepted) </commonCodeName>
+			</legalStatusInfo>
+			<legalStatusInfo>
+				<receiptNumber>4-1-2026-5251459-39</receiptNumber>
+				<receiptDate>2026.07.06</receiptDate>
+				<documentName>특허고객번호 정보변경(경정)신고서·정정신고서</documentName>
+				<documentEngName> </documentEngName>
+				<commonCodeName>수리 (Accepted) </commonCodeName>
+			</legalStatusInfo>
+			<legalStatusInfo>
+				<receiptNumber>9-5-2026-0644205-27</receiptNumber>
+				<receiptDate>2026.07.15</receiptDate>
+				<documentName>등록결정서</documentName>
+				<documentEngName>Decision to grant</documentEngName>
+				<commonCodeName>발송처리완료 (Completion of Transmission) </commonCodeName>
+			</legalStatusInfo>
+			<legalStatusInfo>
+				<receiptNumber>4-1-2026-5271984-56</receiptNumber>
+				<receiptDate>2026.07.23</receiptDate>
+				<documentName>특허고객번호 정보변경(경정)신고서·정정신고서</documentName>
+				<documentEngName> </documentEngName>
+				<commonCodeName>수리 (Accepted) </commonCodeName>
+			</legalStatusInfo>
+			<legalStatusInfo>
+				<receiptNumber>1-1-2026-5021032-27</receiptNumber>
+				<receiptDate>2026.10.04</receiptDate>
+				<documentName>[명세서등 보정]보정서(심사관 직권보정)</documentName>
+				<documentEngName> </documentEngName>
+				<commonCodeName>보정승인간주 (Regarded as an acceptance of amendment) </commonCodeName>
+			</legalStatusInfo></bibliographicInfo>
+		</items>
+	</body>
+</response>

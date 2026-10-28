@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+
+
+
+<response>
+	<header>
+		<resultCode></resultCode>
+		<resultMsg></resultMsg>
+	</header>
+	<body>
+		<items>
+			<registrationInfo>
+				<registrationRightInfo>
+					<registrationNumber>4025777300000</registrationNumber>
+					<regReferenceNumber> </regReferenceNumber>
+					<registrationDate>20260805</registrationDate>
+					<assessmentDate>20260605</assessmentDate>
+					<expirationDate>20360805</expirationDate>
+					<terminationCauseName> </terminationCauseName>
+					<terminationDate> </terminationDate>
+					<applicationNumber>4020250013566</applicationNumber>
+					<appReferenceNumber> </appReferenceNumber>
+					<applicationDate>20250124</applicationDate>
+					<publicationNumber>4020260054105</publicationNumber>
+					<publicationDate>20260408</publicationDate>
+					<internationRegistrationNumber> </internationRegistrationNumber>
+					<internationRegistrationDate> </internationRegistrationDate>
+					<originalApplicationNumber> </originalApplicationNumber>
+					<originalApplicationDate> </originalApplicationDate>
+					<trademarkRegistrationPublicNumber>4020260096039</trademarkRegistrationPublicNumber>
+					<trademarkRegistrationPublicDate>20260810</trademarkRegistrationPublicDate>
+					<classCode>09</classCode>
+					<titleOfInvention> </titleOfInvention>
+					<titleOfInventionEng>Galaxy XR</titleOfInventionEng>
+					<claimCount>36</claimCount>
+					<priorityCountry> </priorityCountry>
+					<priorityDate> </priorityDate>
+					<priorityCount>0</priorityCount>
+					<dsNonExaminationTarget></dsNonExaminationTarget>
+				</registrationRightInfo>
+				<registrationRightHolderInfo>
+					<registrationRightHolderInfoA>	
+						<rankNumber>1</rankNumber>
+						<rankCorrelatorSerialNumber>1</rankCorrelatorSerialNumber>
+						<rankCorrelatorType>권리자</rankCorrelatorType>
+						<rankCorrelatorName>삼성전자주식회사</rankCorrelatorName>
+						<rankCorrelatorAddress>경기도 수원시 영통구...</rankCorrelatorAddress>
+					</registrationRightHolderInfoA>	
+					<registrationRightHolderInfoA>	
+						<rankNumber>1</rankNumber>
+						<rankCorrelatorSerialNumber>2</rankCorrelatorSerialNumber>
+						<rankCorrelatorType>권리자</rankCorrelatorType>
+						<rankCorrelatorName>삼성물산 주식회사</rankCorrelatorName>
+						<rankCorrelatorAddress>서울특별시 강동구...</rankCorrelatorAddress>
+					</registrationRightHolderInfoA>	
+					<registrationRightHolderInfoB>		
+						<rankNumber>1</rankNumber>
+						<documentName>상표설정등록</documentName>
+						<receiptDate>20260805</receiptDate>
+						<registrationCauseName> </registrationCauseName>
+						<indicationOfEvent> </indicationOfEvent>
+					</registrationRightHolderInfoB>
+				</registrationRightHolderInfo>
+				<registrationRightRankInfo>
+					<rankNumber>1</rankNumber>
+					<pertinentPartition>권리란</pertinentPartition>
+					<documentName>상표설정등록</documentName>
+					<originalRegistrationNumber> </originalRegistrationNumber>
+					<registrationPurpose> </registrationPurpose>
+					<registrationDate>20260805</registrationDate>
+					<registrationCauseName> </registrationCauseName>
+					<registrationCauseDate> </registrationCauseDate>
+					<receiptNumber>212026073747865</receiptNumber>
+					<receiptDate>20260805</receiptDate>
+					<disappearanceFlag>N</disappearanceFlag>
+					<disappearanceCauseName> </disappearanceCauseName>
+					<disappearanceDate> </disappearanceDate>
+					<internationalRegRecordDateMD> </internationalRegRecordDateMD>
+					<expirationDateMD> </expirationDateMD>
+					<latestRenewalDateMD> </latestRenewalDateMD>
+					<subDesignationDateMD> </subDesignationDateMD>
+					<contactId>&#034;N/A&#034;</contactId>
+					<disappCscd> </disappCscd>
+					<documentCode>0030103</documentCode>
+					<registrationCsCode> </registrationCsCode>
+					<registrationTpCode>20802</registrationTpCode>
+				</registrationRightRankInfo>
+				<registrationRightRankInfo>
+					<rankNumber>1</rankNumber>
+					<pertinentPartition>권리자란</pertinentPartition>
+					<documentName>상표설정등록</documentName>
+					<originalRegistrationNumber> </originalRegistrationNumber>
+					<registrationPurpose> </registrationPurpose>
+					<registrationDate>20260805</registrationDate>
+					<registrationCauseName> </registrationCauseName>
+					<registrationCauseDate> </registrationCauseDate>
+					<receiptNumber>212026073747865</receiptNumber>
+					<receiptDate>20260805</receiptDate>
+					<disappearanceFlag>N</disappearanceFlag>
+					<disappearanceCauseName> </disappearanceCauseName>
+					<disappearanceDate> </disappearanceDate>
+					<internationalRegRecordDateMD> </internationalRegRecordDateMD>
+					<expirationDateMD> </expirationDateMD>
+					<latestRenewalDateMD> </latestRenewalDateMD>
+					<subDesignationDateMD> </subDesignationDateMD>
+					<contactId>&#034;N/A&#034;</contactId>
+					<disappCscd> </disappCscd>
+					<documentCode>0030103</documentCode>
+					<registrationCsCode> </registrationCsCode>
+					<registrationTpCode>20802</registrationTpCode>
+				</registrationRightRankInfo>
+				<registrationFeeInfo>
+					<registrationDate>20260805</registrationDate>
+					<startAnnual>1</startAnnual>
+					<lastAnnual>10</lastAnnual>
+					<paymentDegree>0</paymentDegree>
+					<paymentFee>243000</paymentFee>
+					<paymentDate>20260806</paymentDate>				
+				</registrationFeeInfo>
+				<registrationLastRightHolderInfo>
+					<lastRightHolderNumber>119981042713</lastRightHolderNumber>
+					<lastRightHolderName>삼성전자주식회사</lastRightHolderName>
+					<lastRightHolderAddress>경기도 수원시 영통구...</lastRightHolderAddress>
+					<lastRightHolderCountry>대한민국</lastRightHolderCountry>			
+				</registrationLastRightHolderInfo>
+				<registrationLastRightHolderInfo>
+					<lastRightHolderNumber>119981081462</lastRightHolderNumber>
+					<lastRightHolderName>삼성물산 주식회사</lastRightHolderName>
+					<lastRightHolderAddress>서울특별시 강동구...</lastRightHolderAddress>
+					<lastRightHolderCountry>대한민국</lastRightHolderCountry>			
+				</registrationLastRightHolderInfo>
+			</registrationInfo>
+		</items>
+	</body>
+</response>

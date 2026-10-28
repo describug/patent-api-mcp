@@ -21,16 +21,23 @@ from .cache import Cache
 from .config import Settings
 from .errors import PatentApiError, scrub
 from . import kipris_docs as KD
+from . import kipris_ds as DS
+from . import kipris_tm as TM
 from . import pdf as PDF
-from .kipris import NOT_SUBSCRIBED_CODES, KiprisClient
+from .kipris import NOT_SUBSCRIBED_CODES, KiprisClient, image_ext
 from .kipris import SOURCE as KIPRIS
 from .numbers import (
     OpsReference,
     format_kr_application,
+    format_kr_registration,
     jp_era_candidates,
     kind_fallback,
+    normalize_kr_application_any,
     normalize_kr_application_number,
+    normalize_kr_ds_number,
+    normalize_kr_registration_any,
     normalize_kr_registration_number,
+    normalize_kr_tm_number,
     normalize_ops_number,
 )
 from .ops import SEARCH_MAX_RANGE, SEARCH_MAX_TOTAL, OpsClient, build_cql, images_throttle, section_range, throttle_state
@@ -60,6 +67,19 @@ DEADLINE_WARNING = (
 TEXT_SECTIONS = ("claims", "description", "abstract")
 SEARCH_MAX_ROWS = 50
 SEARCH_NO_RESULT_NOTE = "검색 결과 없음(자료 없음)"
+TM_PARTS = ("auto", "registration", "publication", "image")
+TM_GAZETTES = {
+    # part: (KIPRIS 오퍼레이션, openapi/rest 여부, 이름, 파일 이름 꼬리)
+    "registration": ("trademarkRegGazetteInfo", True, "등록공고상표공보", "TM_registration"),
+    "publication": ("getAnnFullTextInfoSearch", False, "출원공고상표공보", "TM_publication"),
+}
+TM_MAX_GOODS = 200
+DS_PARTS = ("auto", "registration", "opening", "image")
+DS_GAZETTES = {
+    # part: (KIPRIS 오퍼레이션(openapi/rest), 이름, 파일 이름 꼬리)
+    "registration": ("designRegistrationGazetteInfo", "등록디자인공보", "DS_registration"),
+    "opening": ("designOpeningGazetteInfo", "공개디자인공보", "DS_opening"),
+}
 _CACHE_MISS = object()
 
 
@@ -972,7 +992,7 @@ class PatentService:
         query: dict[str, Any] = {"input": application_number}
 
         async def body() -> dict:
-            digits = normalize_kr_application_number(application_number)
+            _, digits = normalize_kr_application_any(application_number)
             query.clear()
             query["applicationNumber"] = digits
             wanted = list(dict.fromkeys(kinds or [k for k in EXAM_KINDS if self.settings.product_enabled(k)] or list(EXAM_KINDS)))
@@ -1217,23 +1237,11 @@ class PatentService:
             notes: list[str] = []
             cached_all = True
             if registration_number:
-                reg = normalize_kr_registration_number(registration_number)
+                right, reg = normalize_kr_registration_any(registration_number)
             else:
-                app = normalize_kr_application_number(application_number or "")
-                if not self.settings.product_enabled("publication"):
-                    raise PatentApiError(
-                        E.INVALID_INPUT,
-                        "출원번호로 조회하려면 '특허·실용 공개·등록공보' 상품이 켜져 있어야 합니다(등록번호를 찾는 데 씀). 등록번호로 넣어 주세요.",
-                    )
-                biblio, c0, n0 = await self._fetch(
-                    tool="kr_biblio", cache_params={"applicationNumber": app}, ttl=self.settings.ttl_biblio,
-                    fetch=lambda: self.kipris.biblio_detail(app), product="publication",
-                )
-                cached_all = c0
-                notes += n0
-                reg_disp = (biblio or {}).get("registerNumber")
+                right, app = normalize_kr_application_any(application_number or "")
+                reg_disp, status, cached_all = await self._registration_number_for(right, app, notes)
                 if not reg_disp:
-                    status = (biblio or {}).get("status")
                     notes.append(
                         NO_DATA_NOTE + f" — {format_kr_application(app)}은(는) 등록번호가 없습니다"
                         + (f"(현재 상태: {status})." if status else "(서지 자료 없음).")
@@ -1241,7 +1249,7 @@ class PatentService:
                     query.clear()
                     query["applicationNumber"] = app
                     return envelope_ok(KIPRIS, query, None, cached=cached_all, notes=notes)
-                reg = normalize_kr_registration_number(reg_disp)
+                _, reg = normalize_kr_registration_any(reg_disp)
                 notes.append(f"출원번호 {format_kr_application(app)}의 등록번호 {reg_disp}로 조회했습니다.")
             query.clear()
             query["registrationNumber"] = reg
@@ -1255,13 +1263,53 @@ class PatentService:
             if not data:
                 notes.append(NO_DATA_NOTE)
                 return envelope_ok(KIPRIS, query, None, cached=cached and cached_all, notes=notes)
-            if data.get("paidThroughAnnual"):
+            data = _relabel_registration(dict(data), right)
+            paid = data.get("paidThroughAnnual")
+            if right == "trademark":
                 notes.append(
-                    f"등록료는 {data['paidThroughAnnual']}년차분까지 납부 기록이 있습니다. 다음 연차료 납부기한은 특허로에서 확인하세요."
+                    "상표권 존속기간은 expirationDate까지이고 10년마다 갱신등록으로 연장합니다. annualFees는 등록료 납부 기록"
+                    "(일시납이면 10년분, 분할납부면 회차별)입니다. 갱신·분할납부 2회차 기한은 특허로에서 확인하세요."
                 )
+            elif paid:
+                kind = "디자인 등록료" if right == "design" else "등록료"
+                notes.append(f"{kind}는 {paid}년차분까지 납부 기록이 있습니다. 다음 연차료 납부기한은 특허로에서 확인하세요.")
             return envelope_ok(KIPRIS, query, data, cached=cached and cached_all, notes=notes)
 
         return await self._guard(KIPRIS, query, body)
+
+    async def _registration_number_for(self, right: str, app: str, notes: list[str]) -> tuple[str | None, str | None, bool]:
+        """출원번호 → (등록번호 표기, 현재 상태, 캐시 여부). 권리 종류마다 그 서지 상품을 쓴다(캐시 공유)."""
+        params = {"applicationNumber": app}
+        if right == "patent":
+            self._require_product("publication")
+            got, cached, n = await self._fetch(
+                tool="kr_biblio", cache_params=params, ttl=self.settings.ttl_biblio,
+                fetch=lambda: self.kipris.biblio_detail(app), product="publication",
+            )
+            reg = (got or {}).get("registerNumber")
+        elif right == "trademark":
+            self._require_product("trademark")
+            got, cached, n = await self._kp(
+                "trademark", "kr_tm_biblio", "getBibliographyDetailInfoSearch", params, self.settings.ttl_docs,
+                lambda: self._tm("getBibliographyDetailInfoSearch", params, TM.parse_tm_biblio),
+            )
+            reg = (got or {}).get("registrationNumber")
+        else:
+            self._require_product("design")
+            got, cached, n = await self._kp(
+                "design", "kr_ds_biblio", "getBibliographyDetailInfoSearch", params, self.settings.ttl_docs,
+                lambda: self._ds("getBibliographyDetailInfoSearch", params, DS.parse_ds_biblio),
+            )
+            reg = (got or {}).get("registrationNumber")
+        notes += [x for x in n if x not in notes]
+        return reg, (got or {}).get("status"), cached
+
+    def _require_product(self, product: str) -> None:
+        if not self.settings.product_enabled(product):
+            raise PatentApiError(
+                E.INVALID_INPUT,
+                f"출원번호로 조회하려면 '{PRODUCTS[product].name}' 상품이 켜져 있어야 합니다(등록번호를 찾는 데 씀). 등록번호로 넣어 주세요.",
+            )
 
     async def kr_citations(self, application_number: str, direction: str = "both") -> dict:
         query: dict[str, Any] = {"input": application_number, "direction": direction}
@@ -1320,10 +1368,32 @@ class PatentService:
         query: dict[str, Any] = {"input": application_number}
 
         async def body() -> dict:
-            digits = normalize_kr_application_number(application_number)
+            right, digits = normalize_kr_application_any(application_number)
             query.clear()
             query["applicationNumber"] = digits
             params = {"applicationNumber": digits}
+            if right == "design":
+                raise PatentApiError(
+                    E.INVALID_INPUT,
+                    "디자인의 법적 상태 이력은 KIPRIS 자료가 최근 출원까지 채워져 있지 않아(2026-10 실측) 조회하지 않습니다. "
+                    "kr_ds_biblio(include_history=true)의 행정처리 이력을 보세요.",
+                )
+            if right == "trademark":
+                async def call_tm():
+                    return KD.parse_legal_history_named(
+                        await self.kipris.kipi("legStatusInfoSearchService", "getLegStatusHistoryInfoSearch", params)
+                    )
+
+                data, cached, notes = await self._kp(
+                    "legal_status", "kr_legal_history", "getLegStatusHistoryInfoSearch", params, self.settings.ttl_docs, call_tm
+                )
+                if not data:
+                    return envelope_ok(KIPRIS, query, None, cached=cached, notes=notes + [NO_DATA_NOTE])
+                notes.append(
+                    "상표 법적 상태 이벤트(일자·코드·이름)입니다. KIPRIS의 일반 설명문은 개정이 반영되지 않은 곳이 있어 뺐습니다"
+                    "(예: 이의신청기간은 2025-07-22 이후 출원공고분부터 30일). 서류 이름이 있는 행정처리 이력은 kr_tm_biblio(include_history=true)로 봅니다."
+                )
+                return envelope_ok(KIPRIS, query, data, cached=cached, notes=notes)
 
             async def call():
                 return KD.parse_st27(await self.kipris.rest("legStatusST27InfoSearchService", "BasicInfo", params))
@@ -1358,6 +1428,628 @@ class PatentService:
             return envelope_ok(KIPRIS, query, data, cached=cached, notes=notes)
 
         return await self._guard(KIPRIS, query, body)
+
+    # --- 상표(KIPRIS 상표 출원 속보) --------------------------------------
+
+    async def _tm(self, op: str, params: dict, parser, *, rest: bool = False):
+        xml = await (self.kipris.rest(TM.SERVICE, op, params) if rest else self.kipris.kipi(TM.SERVICE, op, params))
+        return parser(xml)
+
+    async def _tm_application_for(self, reg13: str, notes: list[str]) -> tuple[str | None, bool]:
+        """상표 등록번호(13자리) → 출원번호(13자리). KIPRIS 검색 1회(캐시 1일). (출원번호, 캐시 여부)."""
+        params = {"registerNumber": reg13, "pageNo": 1, "numOfRows": 10, **TM.search_flags()}
+        found, cached, n = await self._fetch(
+            tool="kr_tm_search", cache_params=params, ttl=self.settings.ttl_search,
+            fetch=lambda: self._tm("getAdvancedSearch", params, TM.parse_tm_search), product="trademark",
+        )
+        notes.extend(x for x in n if x not in notes)
+        want = format_kr_registration(reg13)
+        apps = [it["applicationNumber"] for it in (found or {}).get("items", [])
+                if it.get("registrationNumber") == want and it.get("applicationNumber")]
+        if not apps:
+            return None, cached
+        # 지정상품 추가등록출원(7x)은 원래 등록번호를 같이 쓴다. 등록번호와 앞 두 자리가 같은 출원을 고른다.
+        apps.sort(key=lambda a: a[:2] != want[:2])
+        if len(apps) > 1:
+            notes.append(f"등록번호 {want}에 걸린 출원이 여럿입니다({', '.join(apps)}). {apps[0]}로 조회했습니다.")
+        return re.sub(r"\D", "", apps[0]), cached
+
+    async def _tm_resolve(self, number: str, query: dict, notes: list[str]) -> tuple[str | None, bool]:
+        """상표 출원번호 또는 등록번호 → 출원번호(13자리). 등록번호면 검색 1회. query도 채운다."""
+        kind, digits = normalize_kr_tm_number(number)
+        query.clear()
+        if kind == "application":
+            query["applicationNumber"] = digits
+            return digits, True
+        reg = format_kr_registration(digits)
+        query["registrationNumber"] = reg
+        app, cached = await self._tm_application_for(digits, notes)
+        if not app:
+            notes.append(NO_DATA_NOTE + f" — 등록번호 {reg}인 상표를 찾지 못했습니다.")
+            return None, cached
+        query["applicationNumber"] = app
+        notes.append(f"등록번호 {reg}의 출원번호 {format_kr_application(app)}로 조회했습니다.")
+        return app, cached
+
+    async def kr_tm_search(
+        self,
+        trademark_name: str | None = None,
+        keyword: str | None = None,
+        applicant: str | None = None,
+        right_holder: str | None = None,
+        classes: list[str] | None = None,
+        similarity_codes: list[str] | None = None,
+        vienna_codes: list[str] | None = None,
+        international_registration_number: str | None = None,
+        date_from: str | None = None,
+        date_to: str | None = None,
+        statuses: list[str] | None = None,
+        page: int = 1,
+        page_size: int = 20,
+    ) -> dict:
+        query: dict[str, Any] = _drop_empty(
+            {
+                "trademarkName": trademark_name,
+                "keyword": keyword,
+                "applicant": applicant,
+                "rightHolder": right_holder,
+                "classes": classes or None,
+                "similarityCodes": similarity_codes or None,
+                "viennaCodes": vienna_codes or None,
+                "internationalRegistrationNumber": international_registration_number,
+                "dateFrom": date_from,
+                "dateTo": date_to,
+                "statuses": statuses or None,
+                "page": page,
+                "pageSize": page_size,
+            }
+        )
+
+        async def body() -> dict:
+            text = {k: (v or "").strip() or None for k, v in (
+                ("trademarkName", trademark_name), ("freeSearch", keyword), ("applicantName", applicant), ("regPrivilegeName", right_holder),
+            )}
+            codes = {
+                "classification": _tm_codes(classes, "classes", r"\d{1,2}", lambda c: c.zfill(2), valid=lambda c: 1 <= int(c) <= 45),
+                "similarityCode": _tm_codes(similarity_codes, "similarity_codes", r"[A-Z]\d{4,6}"),
+                "viennaCode": _tm_codes(vienna_codes, "vienna_codes", r"\d{2,6}"),
+            }
+            irn = re.sub(r"\D", "", international_registration_number or "") or None
+            if international_registration_number and not irn:
+                raise PatentApiError(E.INVALID_INPUT, f"international_registration_number는 숫자입니다(입력: {international_registration_number}).")
+            if not any([*text.values(), *codes.values(), irn]):
+                raise PatentApiError(
+                    E.INVALID_INPUT,
+                    "trademark_name, keyword, applicant, right_holder, classes, similarity_codes, vienna_codes, "
+                    "international_registration_number 중 하나는 넣어야 합니다.",
+                )
+            bad = [s for s in statuses or [] if s not in TM.STATUS_FLAGS]
+            if bad:
+                raise PatentApiError(E.INVALID_INPUT, f"statuses는 {', '.join(TM.STATUS_FLAGS)} 중에서 고릅니다(입력: {', '.join(bad)}).")
+            p = max(int(page or 1), 1)
+            rows = min(max(int(page_size or 20), 1), SEARCH_MAX_ROWS)
+            d_from, d_to = _yyyymmdd(date_from, "date_from"), _yyyymmdd(date_to, "date_to")
+            date_range = f"{d_from or '19480101'}~{d_to or '20991231'}" if (d_from or d_to) else None
+            params = _drop_empty(
+                {
+                    **text,
+                    **codes,
+                    "internationalRegisterNumber": irn,
+                    "applicationDate": date_range,
+                    "pageNo": p,
+                    "numOfRows": rows,
+                    "sortSpec": "AD",
+                    "descSort": "true",
+                    **TM.search_flags(statuses),
+                }
+            )
+            query["page"], query["pageSize"] = p, rows
+            env, data = await self._run(
+                source=KIPRIS,
+                tool="kr_tm_search",
+                query=query,
+                cache_params=params,
+                ttl=self.settings.ttl_search,
+                fetch=lambda: self._tm("getAdvancedSearch", params, TM.parse_tm_search),
+                kipris=True,
+                product="trademark",
+            )
+            if data is None:
+                env["notes"] = [n if n != NO_DATA_NOTE else "검색 결과 없음" for n in env["notes"]]
+            else:
+                total = data.get("totalCount", 0)
+                if total > p * rows:
+                    env["notes"].append(f"전체 {total}건 중 {p}쪽({rows}건씩)입니다. page를 올려 다음 쪽을 볼 수 있습니다.")
+                env["notes"].append("출원일 최신순입니다. 지정상품·유사군·비엔나코드 등 상세는 출원번호로 kr_tm_biblio를 부릅니다.")
+                if any(not it.get("applicationNumber") and it.get("referenceNumber") for it in data.get("items", [])):
+                    env["notes"].append(
+                        "국제등록(마드리드) 상표는 출원번호가 없고 referenceNumber(국내 참조번호 40-YYYY-7…)로 kr_tm_biblio를 부릅니다."
+                    )
+            env["data"] = data
+            return env
+
+        return await self._guard(KIPRIS, query, body)
+
+    async def kr_tm_biblio(self, number: str, include_goods: bool = True, include_history: bool = False) -> dict:
+        query: dict[str, Any] = {"input": number}
+
+        async def body() -> dict:
+            notes: list[str] = []
+            app, cached0 = await self._tm_resolve(number, query, notes)
+            if not app:
+                return envelope_ok(KIPRIS, query, None, cached=cached0, notes=notes)
+            params = {"applicationNumber": app}
+            data, cached, n = await self._kp(
+                "trademark", "kr_tm_biblio", "getBibliographyDetailInfoSearch", params, self.settings.ttl_docs,
+                lambda: self._tm("getBibliographyDetailInfoSearch", params, TM.parse_tm_biblio),
+            )
+            notes += [x for x in n if x not in notes]
+            if not data:
+                notes.append(NO_DATA_NOTE)
+                notes.append(
+                    f"{format_kr_application(app)}을(를) 출원번호로 조회했습니다. 출원공고번호·등록공고번호는 출원번호와 모양이 같아 "
+                    "다른 상표가 걸리거나 자료 없음이 됩니다. 등록번호라면 40-1234567 모양으로 넣으세요."
+                )
+                return envelope_ok(KIPRIS, query, None, cached=cached and cached0, notes=notes)
+            data = dict(data)
+            goods = data.get("designatedGoods") or []
+            if not include_goods:
+                data.pop("designatedGoods", None)
+                if goods:
+                    notes.append(f"지정상품 {len(goods)}개 생략(include_goods=true로 볼 수 있음).")
+            elif len(goods) > TM_MAX_GOODS:
+                data["designatedGoods"] = goods[:TM_MAX_GOODS]
+                notes.append(f"지정상품이 {len(goods)}개라 앞 {TM_MAX_GOODS}개만 담았습니다. 전체는 공보 PDF(kr_tm_download)로 확인하세요.")
+            if not include_history:
+                data.pop("history", None)
+            if not data.get("applicationNumber") and data.get("referenceNumber"):
+                notes.append("국제등록(마드리드) 상표입니다. referenceNumber는 국내 참조번호이고 국제등록번호는 internationalRegistration에 있습니다.")
+            if any((data.get("gazettes") or {}).values()):
+                notes.append("출원공고·등록공고 공보 PDF와 상표 견본 이미지는 kr_tm_download로 받습니다.")
+            return envelope_ok(KIPRIS, query, data, cached=cached and cached0, notes=notes)
+
+        return await self._guard(KIPRIS, query, body)
+
+    async def kr_tm_download(
+        self, number: str, part: str = "auto", save_dir: str | None = None, label: str | None = None
+    ) -> dict:
+        query: dict[str, Any] = _drop_empty({"input": number, "part": part, "label": label})
+
+        async def body() -> dict:
+            if part not in TM_PARTS:
+                raise PatentApiError(E.INVALID_INPUT, "part는 auto(등록공고 없으면 출원공고), registration, publication, image 중 하나입니다.")
+            tag = PDF.clean_label(label)
+            root = PDF.allowed_root(self.settings.pdf_allowed_dir)
+            directory = PDF.resolve_save_dir(save_dir, self.settings.pdf_allowed_dir)
+            notes: list[str] = []
+            app, _ = await self._tm_resolve(number, query, notes)
+            query.update(_drop_empty({"input": number, "part": part, "label": label, "saveDir": str(directory)}))
+            if not app:
+                return envelope_ok(KIPRIS, query, None, notes=notes)
+            disp = format_kr_application(app)
+            stem = f"{tag}_KR{disp}" if tag else f"KR{disp}"
+            if part == "image":
+                return await self._tm_images(app, stem, directory, root, query, notes)
+            for gz in (("registration", "publication") if part == "auto" else (part,)):
+                op, rest, title, tail = TM_GAZETTES[gz]
+                name = f"{stem}_{tail}.pdf"
+                done = self._pdf_existing(directory, name, gz, query, notes, KIPRIS)
+                if done:
+                    done["data"].update({"applicationNumber": disp, "gazette": title})
+                    return done
+                files, _, n = await self._fetch(
+                    tool=f"kr_tm_download:{gz}", cache_params=None, ttl=0, product="trademark",
+                    fetch=lambda op=op, rest=rest: self._tm(op, {"applicationNumber": app}, TM.parse_tm_files, rest=rest),
+                )
+                notes.extend(x for x in n if x not in notes)
+                if not files:
+                    if part == "auto":
+                        notes.append(f"{title}가 없습니다.")
+                    continue
+                data = await self.kipris.download(files[0]["url"])
+                return self._pdf_saved(KIPRIS, directory, root, name, data, gz, query, notes,
+                                       {"applicationNumber": disp, "gazette": title})
+            notes.append(NO_DATA_NOTE)
+            notes.append(
+                "출원공고 전이거나 등록 전이면 공보가 없습니다(국제등록 상표도 국내 공보가 없을 수 있음). "
+                "상표 견본은 part=image로 받고, 진행 상태는 kr_tm_biblio로 봅니다."
+            )
+            return envelope_ok(KIPRIS, query, None, notes=notes)
+
+        return await self._guard(KIPRIS, query, body)
+
+    async def _tm_images(self, app: str, stem: str, directory, root, query: dict, notes: list[str]) -> dict:
+        files, _, n = await self._fetch(
+            tool="kr_tm_download:image", cache_params=None, ttl=0, product="trademark",
+            fetch=lambda: self._tm("getSampleImageInfoSearch", {"applicationNumber": app}, TM.parse_tm_files),
+        )
+        notes.extend(x for x in n if x not in notes)
+        if not files:
+            notes.append(NO_DATA_NOTE + " — 상표 견본 이미지가 없습니다(소리·냄새 상표 등).")
+            return envelope_ok(KIPRIS, query, None, notes=notes)
+        saved, existed = [], 0
+        for i, f in enumerate(files, 1):
+            base = f"{stem}_TM_image{'' if len(files) == 1 else i}"
+            # 이미지 이름(…_tm000001.jpg)으로 확장자를 알면 받기 전에 같은 파일이 있는지 본다.
+            guess = (f.get("name") or "").rsplit(".", 1)[-1].lower().replace("jpeg", "jpg")
+            if guess in ("jpg", "png", "gif") and (directory / f"{base}.{guess}").exists():
+                existed += 1
+                saved.append({"path": str(directory / f"{base}.{guess}"), "alreadyExists": True})
+                continue
+            data = await self.kipris.download(f["url"], expect="image")
+            name = f"{base}.{image_ext(data)}"
+            try:
+                path = PDF.save_new(directory, name, data, root)
+                saved.append({"path": str(path), "bytes": len(data)})
+            except FileExistsError:
+                existed += 1
+                saved.append({"path": str(directory / name), "alreadyExists": True})
+        if existed:
+            notes.append("같은 이름의 파일이 이미 있어 그 파일은 받지 않았습니다(덮어쓰지 않음).")
+        if len(files) > 1:
+            notes.append(f"견본 이미지가 {len(files)}장입니다(입체·동작 상표 등은 여러 장).")
+        data = {"applicationNumber": format_kr_application(app), "gazette": "상표 견본", "files": saved}
+        return envelope_ok(KIPRIS, query, data, notes=notes)
+
+    # --- 심판사항 -------------------------------------------------------
+
+    async def _trial_number(self, raw: str, notes: list[str]) -> tuple[str | None, bool]:
+        """심판번호 → 13자리. '2018당1043'처럼 적으면 KIPRIS 문자번호 검색 1회(캐시 7일)로 찾는다."""
+        s = re.sub(r"\s+", "", raw or "")
+        if re.fullmatch(r"\d{13}", s):
+            return s, True
+        m = re.fullmatch(r"(\d{4})([가-힣]{1,3})(\d{1,7})", s.replace("-", ""))
+        if not m:
+            raise PatentApiError(E.INVALID_INPUT, f"'{raw}'는 심판번호 형식이 아닙니다. 예: 2018당1043, 2024원123, 2018100001043")
+        text = f"{m.group(1)}{m.group(2)}{int(m.group(3))}"
+        params = {"trialNumberNm": text}
+        found, cached, n = await self._kp(
+            "trial", "kr_trials", "trialNumberNmSearchInfo", params, self.settings.ttl_family,
+            lambda: self._kipris_parse("rest", "judgmentInfoSearchService", "trialNumberNmSearchInfo", params, KD.parse_trial_list),
+        )
+        notes += [x for x in n if x not in notes]
+        trials = (found or {}).get("trials", [])
+        if not trials:
+            notes.append(NO_DATA_NOTE + f" — 심판번호 {text}를 찾지 못했습니다.")
+            return None, cached
+        if len(trials) > 1:
+            notes.append(f"심판번호 {text}로 {len(trials)}건이 걸려 첫 번째({trials[0]['trialNumber']})를 봤습니다.")
+        return trials[0]["trialNumber"], cached
+
+    async def _kipris_parse(self, gateway: str, service: str, op: str, params: dict, parser):
+        xml = await (self.kipris.rest(service, op, params) if gateway == "rest" else self.kipris.kipi(service, op, params))
+        return parser(xml)
+
+    async def kr_trials(
+        self, application_number: str | None = None, trial_number: str | None = None, include_history: bool = False
+    ) -> dict:
+        query: dict[str, Any] = _drop_empty({"applicationNumber": application_number, "trialNumber": trial_number})
+
+        async def body() -> dict:
+            if bool(application_number) == bool(trial_number):
+                raise PatentApiError(E.INVALID_INPUT, "application_number(그 출원의 심판 목록)와 trial_number(심판 상세) 중 하나만 넣어 주세요.")
+            notes: list[str] = []
+            if application_number:
+                _, digits = normalize_kr_application_any(application_number)
+                query.clear()
+                query["applicationNumber"] = digits
+                params = {"applicationNumber": digits, "docsCount": 100}
+                data, cached, n = await self._kp(
+                    "trial", "kr_trials", "applicationNumberSearchInfo", params, self.settings.ttl_docs,
+                    lambda: self._kipris_parse("rest", "judgmentInfoSearchService", "applicationNumberSearchInfo", params, KD.parse_trial_list),
+                )
+                notes += n
+                if not data:
+                    notes.append(NO_DATA_NOTE + " — 이 출원에 걸린 심판이 없거나 아직 반영되지 않았습니다.")
+                    return envelope_ok(KIPRIS, query, None, cached=cached, notes=notes)
+                notes.append("심판 상세(청구취지·심결·확정·당사자)는 trial_number로, 심결문 PDF는 kr_trial_download로 봅니다.")
+                return envelope_ok(KIPRIS, query, {"applicationNumber": format_kr_application(digits), **data}, cached=cached, notes=notes)
+            t13, cached0 = await self._trial_number(trial_number or "", notes)
+            query.clear()
+            query["trialNumber"] = t13 or trial_number
+            if not t13:
+                return envelope_ok(KIPRIS, query, None, cached=cached0, notes=notes)
+            params = {"trialNumber": t13}
+            data, cached, n = await self._kp(
+                "trial", "kr_trials", "getBibliographyDetailInfoSearch", params, self.settings.ttl_docs,
+                lambda: self._kipris_parse("kipi", "judgmentInfoSearchService", "getBibliographyDetailInfoSearch", params, KD.parse_trial_biblio),
+            )
+            notes += [x for x in n if x not in notes]
+            if not data:
+                notes.append(NO_DATA_NOTE)
+                return envelope_ok(KIPRIS, query, None, cached=cached and cached0, notes=notes)
+            data = dict(data)
+            if not include_history:
+                data.pop("history", None)
+            if data.get("hasDecisionDocument"):
+                notes.append("심결문 PDF는 kr_trial_download로 받습니다.")
+            return envelope_ok(KIPRIS, query, data, cached=cached and cached0, notes=notes)
+
+        return await self._guard(KIPRIS, query, body)
+
+    async def kr_trial_download(self, trial_number: str, save_dir: str | None = None, label: str | None = None) -> dict:
+        query: dict[str, Any] = _drop_empty({"trialNumber": trial_number, "label": label})
+
+        async def body() -> dict:
+            tag = PDF.clean_label(label)
+            root = PDF.allowed_root(self.settings.pdf_allowed_dir)
+            directory = PDF.resolve_save_dir(save_dir, self.settings.pdf_allowed_dir)
+            notes: list[str] = []
+            t13, _ = await self._trial_number(trial_number, notes)
+            query.update({"trialNumber": t13 or trial_number, "saveDir": str(directory)})
+            if not t13:
+                return envelope_ok(KIPRIS, query, None, notes=notes)
+            stem = f"{tag}_KR_trial_{t13}" if tag else f"KR_trial_{t13}"
+            first = directory / f"{stem}.pdf"
+            if first.exists():
+                done = self._pdf_existing(directory, first.name, "decision", query, notes, KIPRIS)
+                done["data"]["trialNumber"] = t13
+                return done
+            params = {"trialNumber": t13}
+            files, _, n = await self._fetch(
+                tool="kr_trial_download", cache_params=None, ttl=0, product="trial",
+                fetch=lambda: self._kipris_parse("kipi", "judgmentInfoSearchService", "getJudDocumentInfoSearch", params, KD.parse_trial_docs),
+            )
+            notes += [x for x in n if x not in notes]
+            usable = [f for f in files or [] if f.get("open") is not False]
+            if not usable:
+                notes.append(NO_DATA_NOTE + (" — 심결문이 공개되지 않았습니다." if files else " — 심결문 파일이 없습니다(진행 중인 심판 등)."))
+                return envelope_ok(KIPRIS, query, None, notes=notes)
+            saved = []
+            for i, f in enumerate(usable, 1):
+                name = f"{stem}.pdf" if i == 1 else f"{stem}_{i}.pdf"
+                data = await self.kipris.download(f["url"])
+                try:
+                    path = PDF.save_new(directory, name, data, root)
+                    saved.append({"path": str(path), **PDF.describe(data)})
+                except FileExistsError:
+                    saved.append({"path": str(directory / name), "alreadyExists": True})
+            if len(saved) == 1:
+                out = {"trialNumber": t13, "source": "KIPRIS", **saved[0]}
+            else:
+                out = {"trialNumber": t13, "source": "KIPRIS", "files": saved}
+                notes.append(f"심결문 파일이 {len(saved)}개입니다.")
+            return envelope_ok(KIPRIS, query, out, notes=notes)
+
+        return await self._guard(KIPRIS, query, body)
+
+    # --- 한국특허영문초록(KPA) ------------------------------------------
+
+    async def kr_english_abstract(self, application_number: str) -> dict:
+        query: dict[str, Any] = {"input": application_number}
+
+        async def body() -> dict:
+            digits = normalize_kr_application_number(application_number)
+            query.clear()
+            query["applicationNumber"] = digits
+            params = {"applicationNumber": digits}
+            data, cached, notes = await self._kp(
+                "kpa", "kr_english_abstract", "bibliographicInfo", params, self.settings.ttl_biblio,
+                lambda: self._kipris_parse("rest", "KpaBibliographicService", "bibliographicInfo", params, KD.parse_kpa),
+            )
+            if not data:
+                notes.append(NO_DATA_NOTE + " — KPA 영문초록이 없거나(공개 전·최근 공개) 아직 만들어지지 않았습니다.")
+                return envelope_ok(KIPRIS, query, None, cached=cached, notes=notes)
+            notes.append("한국특허정보원이 만든 영문 초록(KPA)입니다. 끝의 COPYRIGHT KIPO 표시는 원문 그대로입니다.")
+            return envelope_ok(KIPRIS, query, {"applicationNumber": format_kr_application(digits), **data}, cached=cached, notes=notes)
+
+        return await self._guard(KIPRIS, query, body)
+
+    # --- 디자인(KIPRIS 디자인 공보) --------------------------------------
+
+    async def _ds(self, op: str, params: dict, parser, *, rest: bool = False):
+        xml = await (self.kipris.rest(DS.SERVICE, op, params) if rest else self.kipris.kipi(DS.SERVICE, op, params))
+        return parser(xml)
+
+    async def _ds_resolve(self, number: str, query: dict, notes: list[str]) -> tuple[str | None, bool]:
+        """디자인 출원번호 또는 등록번호 → 출원번호(13자리). 등록번호면 검색 1회(캐시 1일)."""
+        kind, digits = normalize_kr_ds_number(number)
+        query.clear()
+        if kind == "application":
+            query["applicationNumber"] = digits
+            return digits, True
+        reg = format_kr_registration(digits)
+        query["registrationNumber"] = reg
+        params = {"registrationNumber": digits, "pageNo": 1, "numOfRows": 10, **DS.search_flags()}
+        found, cached, n = await self._fetch(
+            tool="kr_ds_search", cache_params=params, ttl=self.settings.ttl_search,
+            fetch=lambda: self._ds("getAdvancedSearch", params, DS.parse_ds_search), product="design",
+        )
+        notes.extend(x for x in n if x not in notes)
+        apps = [it["applicationNumber"] for it in (found or {}).get("items", [])
+                if it.get("registrationNumber") == reg and it.get("applicationNumber")]
+        if not apps:
+            notes.append(NO_DATA_NOTE + f" — 등록번호 {reg}인 디자인을 찾지 못했습니다.")
+            return None, cached
+        app = re.sub(r"\D", "", apps[0])
+        query["applicationNumber"] = app
+        notes.append(f"등록번호 {reg}의 출원번호 {apps[0]}로 조회했습니다.")
+        return app, cached
+
+    async def kr_ds_search(
+        self,
+        article_name: str | None = None,
+        keyword: str | None = None,
+        applicant: str | None = None,
+        creator: str | None = None,
+        right_holder: str | None = None,
+        design_classes: list[str] | None = None,
+        date_from: str | None = None,
+        date_to: str | None = None,
+        statuses: list[str] | None = None,
+        page: int = 1,
+        page_size: int = 20,
+    ) -> dict:
+        query: dict[str, Any] = _drop_empty(
+            {
+                "articleName": article_name,
+                "keyword": keyword,
+                "applicant": applicant,
+                "creator": creator,
+                "rightHolder": right_holder,
+                "designClasses": design_classes or None,
+                "dateFrom": date_from,
+                "dateTo": date_to,
+                "statuses": statuses or None,
+                "page": page,
+                "pageSize": page_size,
+            }
+        )
+
+        async def body() -> dict:
+            text = {k: (v or "").strip() or None for k, v in (
+                ("articleName", article_name), ("free", keyword), ("applicantName", applicant),
+                ("inventorName", creator), ("regPrivilegeName", right_holder),
+            )}
+            classes = _tm_codes(design_classes, "design_classes", r"[A-Z]\d{1,6}[A-Z]{0,2}")
+            if not any([*text.values(), classes]):
+                raise PatentApiError(
+                    E.INVALID_INPUT, "article_name, keyword, applicant, creator, right_holder, design_classes 중 하나는 넣어야 합니다."
+                )
+            bad = [s for s in statuses or [] if s not in DS.STATUS_FLAGS]
+            if bad:
+                raise PatentApiError(E.INVALID_INPUT, f"statuses는 {', '.join(DS.STATUS_FLAGS)} 중에서 고릅니다(입력: {', '.join(bad)}).")
+            p = max(int(page or 1), 1)
+            rows = min(max(int(page_size or 20), 1), SEARCH_MAX_ROWS)
+            d_from, d_to = _yyyymmdd(date_from, "date_from"), _yyyymmdd(date_to, "date_to")
+            date_range = f"{d_from or '19480101'}~{d_to or '20991231'}" if (d_from or d_to) else None
+            params = _drop_empty(
+                {
+                    **text,
+                    "designMainClassification": classes,
+                    "applicationDate": date_range,
+                    "pageNo": p,
+                    "numOfRows": rows,
+                    "sortSpec": "AD",
+                    "descSort": "true",
+                    **DS.search_flags(statuses),
+                }
+            )
+            query["page"], query["pageSize"] = p, rows
+            env, data = await self._run(
+                source=KIPRIS, tool="kr_ds_search", query=query, cache_params=params, ttl=self.settings.ttl_search,
+                fetch=lambda: self._ds("getAdvancedSearch", params, DS.parse_ds_search), kipris=True, product="design",
+            )
+            if data is None:
+                env["notes"] = [n if n != NO_DATA_NOTE else "검색 결과 없음" for n in env["notes"]]
+            else:
+                total = data.get("totalCount", 0)
+                if total > p * rows:
+                    env["notes"].append(f"전체 {total}건 중 {p}쪽({rows}건씩)입니다. page를 올려 다음 쪽을 볼 수 있습니다.")
+                env["notes"].append("출원일 최신순입니다. 창작 요점·도면 수·행정처리 등 상세는 출원번호로 kr_ds_biblio를 부릅니다.")
+            env["data"] = data
+            return env
+
+        return await self._guard(KIPRIS, query, body)
+
+    async def kr_ds_biblio(self, number: str, include_history: bool = False) -> dict:
+        query: dict[str, Any] = {"input": number}
+
+        async def body() -> dict:
+            notes: list[str] = []
+            app, cached0 = await self._ds_resolve(number, query, notes)
+            if not app:
+                return envelope_ok(KIPRIS, query, None, cached=cached0, notes=notes)
+            params = {"applicationNumber": app}
+            data, cached, n = await self._kp(
+                "design", "kr_ds_biblio", "getBibliographyDetailInfoSearch", params, self.settings.ttl_docs,
+                lambda: self._ds("getBibliographyDetailInfoSearch", params, DS.parse_ds_biblio),
+            )
+            notes += [x for x in n if x not in notes]
+            if not data:
+                notes.append(NO_DATA_NOTE)
+                notes.append(
+                    f"{format_kr_application(app)}을(를) 출원번호로 조회했습니다. 공개번호·공고번호는 출원번호와 모양이 같아 "
+                    "다른 디자인이 걸리거나 자료 없음이 됩니다. 등록번호라면 30-1234567 모양으로 넣으세요."
+                )
+                return envelope_ok(KIPRIS, query, None, cached=cached and cached0, notes=notes)
+            data = dict(data)
+            if not include_history:
+                data.pop("history", None)
+            if data.get("secretDesign"):
+                notes.append("비밀디자인으로 청구된 출원입니다. 비밀기간 동안은 도면·공보가 공개되지 않습니다.")
+            notes.append("등록디자인공보·공개디자인공보 PDF와 도면 이미지는 kr_ds_download로 받습니다.")
+            return envelope_ok(KIPRIS, query, data, cached=cached and cached0, notes=notes)
+
+        return await self._guard(KIPRIS, query, body)
+
+    async def kr_ds_download(
+        self, number: str, part: str = "auto", save_dir: str | None = None, label: str | None = None
+    ) -> dict:
+        query: dict[str, Any] = _drop_empty({"input": number, "part": part, "label": label})
+
+        async def body() -> dict:
+            if part not in DS_PARTS:
+                raise PatentApiError(E.INVALID_INPUT, "part는 auto(등록공보 없으면 공개공보), registration, opening, image 중 하나입니다.")
+            tag = PDF.clean_label(label)
+            root = PDF.allowed_root(self.settings.pdf_allowed_dir)
+            directory = PDF.resolve_save_dir(save_dir, self.settings.pdf_allowed_dir)
+            notes: list[str] = []
+            app, _ = await self._ds_resolve(number, query, notes)
+            query.update(_drop_empty({"input": number, "part": part, "label": label, "saveDir": str(directory)}))
+            if not app:
+                return envelope_ok(KIPRIS, query, None, notes=notes)
+            disp = format_kr_application(app)
+            stem = f"{tag}_KR{disp}" if tag else f"KR{disp}"
+            if part == "image":
+                return await self._ds_images(app, stem, directory, root, query, notes)
+            for gz in (("registration", "opening") if part == "auto" else (part,)):
+                op, title, tail = DS_GAZETTES[gz]
+                name = f"{stem}_{tail}.pdf"
+                done = self._pdf_existing(directory, name, gz, query, notes, KIPRIS)
+                if done:
+                    done["data"].update({"applicationNumber": disp, "gazette": title})
+                    return done
+                files, _, n = await self._fetch(
+                    tool=f"kr_ds_download:{gz}", cache_params=None, ttl=0, product="design",
+                    fetch=lambda op=op: self._ds(op, {"applicationNumber": app}, DS.parse_ds_gazettes, rest=True),
+                )
+                notes.extend(x for x in n if x not in notes)
+                if not files:
+                    if part == "auto":
+                        notes.append(f"{title}가 없습니다.")
+                    continue
+                if len({f["url"] for f in files}) > 1:
+                    notes.append(f"{title} 파일이 {len(files)}개라(복수디자인) 첫 번째만 받았습니다.")
+                data = await self.kipris.download(files[0]["url"])
+                return self._pdf_saved(KIPRIS, directory, root, name, data, gz, query, notes,
+                                       {"applicationNumber": disp, "gazette": title})
+            notes.append(NO_DATA_NOTE)
+            notes.append("등록 전이고 공개신청도 없으면 공보가 없습니다(비밀디자인은 비밀기간 동안 없음). 도면은 part=image로 받습니다.")
+            return envelope_ok(KIPRIS, query, None, notes=notes)
+
+        return await self._guard(KIPRIS, query, body)
+
+    async def _ds_images(self, app: str, stem: str, directory, root, query: dict, notes: list[str]) -> dict:
+        files, _, n = await self._fetch(
+            tool="kr_ds_download:image", cache_params=None, ttl=0, product="design",
+            fetch=lambda: self._ds("getSixImageInfoSearch", {"applicationNumber": app}, DS.parse_ds_images),
+        )
+        notes.extend(x for x in n if x not in notes)
+        if not files:
+            notes.append(NO_DATA_NOTE + " — 도면 이미지가 없습니다(비밀디자인 등).")
+            return envelope_ok(KIPRIS, query, None, notes=notes)
+        saved, existed = [], 0
+        for i, f in enumerate(files):
+            base = f"{stem}_DS_{f.get('designNumber') or 'M001'}_{DS.safe_image_name(f.get('name'), i)}"
+            guess = (f.get("name") or "").rsplit(".", 1)[-1].lower().replace("jpeg", "jpg")
+            if guess in ("jpg", "png", "gif") and (directory / f"{base}.{guess}").exists():
+                existed += 1
+                saved.append({"path": str(directory / f"{base}.{guess}"), "alreadyExists": True})
+                continue
+            data = await self.kipris.download(f["url"], expect="image")
+            name = f"{base}.{image_ext(data)}"
+            try:
+                path = PDF.save_new(directory, name, data, root)
+                saved.append({"path": str(path), "bytes": len(data)})
+            except FileExistsError:
+                existed += 1
+                saved.append({"path": str(directory / name), "alreadyExists": True})
+        if existed:
+            notes.append("같은 이름의 파일이 이미 있어 그 파일은 받지 않았습니다(덮어쓰지 않음).")
+        notes.append(f"도면 이미지 {len(files)}장입니다(파일 이름 끝 번호가 도면 순서).")
+        data = {"applicationNumber": format_kr_application(app), "gazette": "디자인 도면", "files": saved}
+        return envelope_ok(KIPRIS, query, data, notes=notes)
 
     def product_statuses(self) -> list[dict]:
         key = self.settings.kipris_service_key
@@ -1433,6 +2125,43 @@ def _pdf_listing(cands: list[dict]) -> str:
 
 def _drop_empty(d: dict) -> dict:
     return {k: v for k, v in d.items() if v is not None and v != ""}
+
+
+def _relabel_registration(data: dict, right: str) -> dict:
+    """등록사항(RegistrationService)은 특허식 이름으로 온다. 상표·디자인이면 알맞은 이름으로 바꾼다.
+
+    상표: classCode=상품류(예: 09), claimCount=지정상품 수. 디자인: claimCount=디자인 수(실측).
+    """
+    if right == "patent":
+        return data
+    if "ipc" in data:
+        data["classCode"] = data.pop("ipc")
+    if "claimCount" in data:
+        data["goodsCount" if right == "trademark" else "designCount"] = data.pop("claimCount")
+    for old, new in (("inventionTitle", "title"), ("inventionTitleEng", "titleEng")):
+        if old in data:
+            data[new] = data.pop(old)
+    data["rightType"] = "상표" if right == "trademark" else "디자인"
+    return data
+
+
+def _tm_codes(values: list[str] | None, label: str, pattern: str, fix=lambda c: c, valid=lambda c: True) -> str | None:
+    """상품류·유사군·도형코드 목록 → KIPRIS 검색 값('09+35'). 여러 개는 '+'로 묶어 OR 검색이 된다(2026-10 실측).
+
+    목록 항목 안의 쉼표·공백도 나눈다(['9, 35'] → '09+35').
+    """
+    out: list[str] = []
+    for raw in values or []:
+        for code in re.split(r"[\s,;+|/]+", str(raw).upper()):
+            code = code.replace(".", "").replace("-", "")
+            if not code:
+                continue
+            if not re.fullmatch(pattern, code) or not valid(code):
+                raise PatentApiError(E.INVALID_INPUT, f"{label}의 '{raw}'를 알아볼 수 없습니다.")
+            code = fix(code)
+            if code not in out:
+                out.append(code)
+    return "+".join(out) or None
 
 
 def _ranges(nums: list[int]) -> str:

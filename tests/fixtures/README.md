@@ -16,3 +16,15 @@
 - `real_ops_biblio_jp_era.xml`, `real_ops_images_jp_era.xml`: 연호가 붙은 2000년 이전 일본 번호 JPH10123456A의 서지·원본 이미지 목록(2026-10-14).
 - `real_ops_register.xml`: EP Register(`register/publication/epodoc/EP1000000/biblio,events,procedural-steps`, 2026-10-14) — 상태·공개·인용문헌·절차·이벤트.
   `real_ops_register_nodata.xml`: 없는 번호(HTTP 404 `SERVER.EntityNotFound`).
+- `real_kipris_tm_*.xml`: KIPRIS 상표 출원 속보(2026-10-15, 공개 상표 40-2025-0013566 'Galaxy XR' 삼성전자 등). 파일 주소 arg는 가짜 값.
+  `search`(GALAXY·삼성전자·09류·2015~2025, 출원일 내림차순 3건/126건), `search_regno`(등록번호 40-2577730 검색), `search_madrid`(APPLE·국제등록상표만),
+  `biblio`(서지 상세), `biblio_madrid`(국제등록 Apple Inc. 참조번호 40-2026-7017155), `biblio_nodata`(없는 번호: 빈 배열들),
+  `ann`(출원공고상표공보), `reggazette`(등록공고상표공보, openapi/rest), `image`(견본), `ann_nodata`·`reggazette_nodata`(출원공고 전 40-2025-0126656),
+  `bad_param`(구분 표시 없이 검색 → resultCode 10).
+- 2026-10-15 추가 실측(파일 주소 arg는 가짜 값):
+  `real_kipris_tm_{opinion,rejection}_{biblio,decision}.xml`(상표 40-2025-0003182 'Galaxy Buds Core' 의견제출통지서·거절결정서),
+  `real_kipris_tm_allowance_{biblio,content}.xml`·`real_kipris_tm_registration.xml`·`real_kipris_tm_legal_history.xml`(상표 40-2025-0013566 / 등록 40-2577730),
+  `real_kipris_trial_{list,list_nm,biblio,doc}.xml`(심판 2018당1043, 출원 41-2012-0029695),
+  `real_kipris_kpa.xml`(10-2020-0168607 영문초록),
+  `real_kipris_ds_{search,biblio,reggazette,images,registration,opinion_biblio,opinion_decision}.xml`(디자인 30-2020-0056188 / 등록 30-1149108),
+  `real_kipris_ds_opengazette.xml`(공개디자인 30-2026-0024273), `real_kipris_ds_opengazette_nodata.xml`, `real_kipris_ds_bad_param.xml`(구분 표시 없이 검색 → resultCode 10).

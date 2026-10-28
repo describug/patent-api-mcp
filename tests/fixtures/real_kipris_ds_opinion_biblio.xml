@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+
+
+
+<response>
+	<header>
+		<resultCode></resultCode>
+		<resultMsg></resultMsg>
+	</header>
+	<body>
+		<items>
+			<bibliographicInfo>
+				<applicationNumber>3020200056188</applicationNumber>
+				<sendNumber>952021072916677</sendNumber>
+				<documentSendNumber>952021072916677</documentSendNumber>
+				<sendDate>20210914</sendDate>
+				<submitDuedate>20211114</submitDuedate>
+				<publicationInstitution>특  허  청</publicationInstitution>
+				<documentName>의견제출통지서</documentName>
+				<documentCode> </documentCode>
+				<documentKind> </documentKind>
+				<rightNumber> </rightNumber>
+				<documentApplicationNumber>3020200056188</documentApplicationNumber>
+				<inventionTitle>휴대폰용 도킹 스테이션</inventionTitle>
+				<documentSentence> </documentSentence>
+				<registrationNumber> </registrationNumber>
+				<technologyNumber> </technologyNumber>
+				<technologyDate> </technologyDate>
+				<oppositionNumber> </oppositionNumber>
+				<oppositionDate> </oppositionDate>
+				<technologyDescription> </technologyDescription>
+				<relationApplicationNumber> </relationApplicationNumber>
+				<designSerialNumber> </designSerialNumber>
+				<applicationDate>       </applicationDate>
+			</bibliographicInfo>
+		</items>
+	</body>
+</response>

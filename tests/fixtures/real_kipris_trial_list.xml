@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+
+
+
+<response>
+	<header>
+		<resultCode></resultCode>
+		<resultMsg></resultMsg>
+	</header>
+	<body>
+		<items>
+			<TotalSearchCount>1</TotalSearchCount>
+			<TrialInfo>
+				<trialNumber>2018100001043</trialNumber>
+				<trialFlag>특허심판원</trialFlag>
+				<trialDesc>취소</trialDesc>
+				<trialStatus>확정</trialStatus>
+				<plaintiff>차이나 갤럭시 시큐리티즈 캄퍼니 리미티드</plaintiff>
+				<title>Galaxy 카드</title>
+				<trialDecisionDoc>Y</trialDecisionDoc>
+				<applicationNumber>4120120029695</applicationNumber>
+				<appReferenceNumber> </appReferenceNumber>
+				<registrationNumber>4102692560000</registrationNumber>
+				<regReferenceNumber> </regReferenceNumber>
+				<internationalRegisterNumber> </internationalRegisterNumber>
+				<defendant>주식회사 국민은행</defendant>
+			</TrialInfo>
+		</items>
+	</body>
+</response>

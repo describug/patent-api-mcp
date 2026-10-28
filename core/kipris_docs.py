@@ -11,7 +11,7 @@ import re
 import xml.etree.ElementTree as ET
 from typing import Any
 
-from .kipris import check_header, format_kr_number, format_kr_register_number, normalize_date, parse_xml
+from .kipris import check_header, file_url, format_kr_number, format_kr_register_number, normalize_date, parse_xml
 
 # ---------------------------------------------------------------------------
 # 공통
@@ -558,3 +558,180 @@ def parse_family(xml_text: str) -> dict | None:
             countries.append(c)
     return _drop_none({"docdbFamilyIds": family_ids, "countries": countries, "members": members})
 
+
+
+# ---------------------------------------------------------------------------
+# 상표 법적 상태 이력 (legStatusInfoSearchService/getLegStatusHistoryInfoSearch, kipo-api)
+# ---------------------------------------------------------------------------
+
+
+def parse_legal_history_named(xml_text: str) -> dict | None:
+    """상표 법적 상태 이력 → {'events': [{date, code, name}]}. 자료가 없으면 None.
+
+    legalStatusComment(일반 설명문)는 버린다. 개정이 반영되지 않은 문구가 있다
+    (예: 이의신청기간을 아직 '출원공고일로부터 2개월'로 적음 — 2025-07-22 이후 공고분은 30일, 2026-10 확인).
+    """
+    root = _root(xml_text)
+    if root is None:
+        return None
+    events = []
+    for it in root.iter("item"):
+        code, name = _val(it, "legalStatusCode"), _val(it, "legalStatusName")
+        if not code and not name:
+            continue
+        events.append(_drop_none({"date": normalize_date(_val(it, "legalStatusDate")), "code": code, "name": name,
+                                  "seq": _int(_val(it, "seq"))}))
+    if not events:
+        return None
+    events.sort(key=lambda e: (e.get("seq") or 0, e.get("date") or ""))
+    for e in events:
+        e.pop("seq", None)
+    return {"events": events}
+
+
+# ---------------------------------------------------------------------------
+# 심판사항 (judgmentInfoSearchService)
+# ---------------------------------------------------------------------------
+
+
+def format_trial_number(value: str | None) -> str | None:
+    """심판번호 13자리(2018100001043)는 그대로 둔다. 사람이 쓰는 번호(2018당1043)는 trialNumberNm에 따로 온다."""
+    return re.sub(r"\D", "", value) or None if value else None
+
+
+def parse_trial_list(xml_text: str) -> dict | None:
+    """출원번호·심판 문자번호로 찾은 심판 목록(openapi/rest *SearchInfo) → {'totalCount', 'trials'}. 없으면 None."""
+    root = _root(xml_text)
+    if root is None:
+        return None
+    trials = []
+    for it in root.iter("TrialInfo"):
+        trials.append(
+            _drop_none(
+                {
+                    "trialNumber": format_trial_number(_val(it, "trialNumber")),
+                    "court": _val(it, "trialFlag"),
+                    "kind": _val(it, "trialDesc"),
+                    "status": _val(it, "trialStatus"),
+                    "title": _val(it, "title"),
+                    "plaintiff": _val(it, "plaintiff"),
+                    "defendant": _val(it, "defendant"),
+                    "applicationNumber": format_kr_number(_val(it, "applicationNumber")),
+                    "registrationNumber": format_kr_register_number(_val(it, "registrationNumber")),
+                    "internationalRegistrationNumber": _val(it, "internationalRegisterNumber"),
+                    "hasDecisionDocument": {"Y": True, "N": False}.get((_val(it, "trialDecisionDoc") or "").upper()),
+                }
+            )
+        )
+    if not trials:
+        return None
+    total = _int(root.findtext(".//TotalSearchCount")) or len(trials)
+    return {"totalCount": total, "trials": trials}
+
+
+def parse_trial_biblio(xml_text: str) -> dict | None:
+    """심판 서지 상세(getBibliographyDetailInfoSearch) → dict. 없으면 None. 당사자 주소는 버린다."""
+    root = _root(xml_text)
+    if root is None:
+        return None
+    s = root.find(".//bibliographicSummaryInfo")
+    if s is None or not _val(s, "trialNumber"):
+        return None
+
+    def people(array_tag: str, item_tag: str, code: bool = False) -> list[dict]:
+        arr = root.find(f".//{array_tag}")
+        if arr is None:
+            return []
+        out = [_drop_none({"name": _val(x, "name"), "country": _val(x, "country"), "code": _val(x, "agentCode") if code else None})
+               for x in arr.findall(item_tag)]
+        return [p for p in out if p]
+
+    history_arr = root.find(".//legalStatusInfoArray")
+    history = [
+        _drop_none({"date": normalize_date(_val(x, "receiptDate")), "document": _val(x, "documentsNumber"),
+                    "status": _val(x, "status"), "number": _val(x, "receiptNumber")})
+        for x in (history_arr.findall("legalStatusInfos") if history_arr is not None else [])
+    ]
+    related_arr = root.find(".//relatedTrialNumberArray")
+    related = [format_trial_number(_val(x, "trialNumber")) for x in (related_arr.findall("relatedTrialNumber") if related_arr is not None else [])]
+    data = {
+        "trialNumber": format_trial_number(_val(s, "trialNumber")),
+        "trialNumberText": _val(s, "trialNumberNm"),
+        "kind": _val(s, "cdDesc") or _val(s, "trialFlag"),
+        "court": _val(s, "instanceDivision"),
+        "status": _val(s, "trialStatusCode"),
+        "rightType": _val(s, "rightDivisionCode"),
+        "caseIndication": _val(s, "eventindication"),
+        "title": _val(s, "inventionTitle"),
+        "applicationNumber": format_kr_number(_val(s, "applicationNumber")),
+        "registrationNumber": format_kr_register_number(_val(s, "registerNumber")),
+        "internationalRegistrationNumber": _val(s, "internationalRegisterNumber"),
+        "requestDate": normalize_date(_val(s, "trialRequestDate")),
+        "requestedClaimCount": _int(_val(s, "trialRequestCount")),
+        "requestPurpose": clean_text(_val(s, "trialRequestPurpose")),
+        "decision": _val(s, "trialDecisionCode"),
+        "decisionText": clean_text(_val(s, "trialDecision")),
+        "decisionDate": normalize_date(_val(s, "trialDecisionDate")),
+        "final": _drop_none({"status": _val(s, "conclusiveStatusCode"), "result": _val(s, "conclusiveResultCode"),
+                             "date": normalize_date(_val(s, "conclusiveDate")), "text": clean_text(_val(s, "conclusiveTrialDivision"))}),
+        "originalTrialNumber": format_trial_number(_val(s, "originalTrialNumber")),
+        "mergedInto": _drop_none({"trialNumber": format_trial_number(_val(s, "oppositionTrialNumber")),
+                                  "date": normalize_date(_val(s, "oppositionDate"))}),
+        "plaintiffs": people("claimTypeArray", "claimType"),
+        "plaintiffAgents": people("claimAgentTypeArray", "claimAgentType", code=True),
+        "defendants": people("defendantTypeArray", "defendantType"),
+        "defendantAgents": people("defendantAgentTypeArray", "defendantAgentType", code=True),
+        "relatedTrials": [r for r in related if r],
+        "hasDecisionDocument": True if _val(s, "path") else None,
+        "history": [h for h in history if h],
+    }
+    if data["originalTrialNumber"] == data["trialNumber"]:
+        data.pop("originalTrialNumber")
+    return {k: v for k, v in data.items() if v not in (None, "", {}, [])}
+
+
+def parse_trial_docs(xml_text: str) -> list[dict] | None:
+    """심(판)결문 파일 목록(getJudDocumentInfoSearch) → [{'name', 'url', 'open'}]. 없으면 None."""
+    root = _root(xml_text)
+    if root is None:
+        return None
+    out = []
+    for it in root.iter("item"):
+        path = _val(it, "path")
+        if not path:
+            continue
+        out.append(_drop_none({"name": _val(it, "fileName"), "kind": _val(it, "kind"), "url": file_url(path),
+                               "open": {"Y": True, "N": False}.get((_val(it, "openYN") or "").upper())}))
+    return out or None
+
+
+# ---------------------------------------------------------------------------
+# 한국특허영문초록 KPA (KpaBibliographicService/bibliographicInfo, openapi/rest)
+# ---------------------------------------------------------------------------
+
+
+def parse_kpa(xml_text: str) -> dict | None:
+    """KPA 서지 → 영문 명칭·초록·출원인·발명자·IPC·번호. 없으면 None."""
+    root = _root(xml_text)
+    if root is None:
+        return None
+    info = root.find(".//bibliographicInfo")
+    s = info.find("bibliographicSummaryInfo") if info is not None else None
+    if s is None:
+        return None
+    abstract = " ".join(t for t in (clean_text(_val(x, "astrtCont")) for x in info.findall("summation")) if t) or None
+    data = {
+        "titleEng": _val(s, "inventionTitle"),
+        "abstractEng": abstract,
+        "applicationDate": normalize_date(_val(s, "applicationDate")),
+        "publicationNumber": format_kr_number(_val(s, "publicationNumber")),
+        "publicationDate": normalize_date(_val(s, "publicationDate")),
+        "registrationNumber": format_kr_register_number(_val(s, "registerNumber")),
+        "registrationDate": normalize_date(_val(s, "registerDate")),
+        "ipc": [c for c in (_val(x, "ipcCd") for x in info.findall("ipcInfo")) if c],
+        "applicantsEng": [_drop_none({"name": _val(x, "applicantName"), "country": _val(x, "applicantCountry")})
+                          for x in info.findall("applicantInfo") if _val(x, "applicantName")],
+        "inventorsEng": [_drop_none({"name": _val(x, "inventorName"), "country": _val(x, "inventorCountry")})
+                         for x in info.findall("inventorsInfo") if _val(x, "inventorName")],
+    }
+    return {k: v for k, v in data.items() if v not in (None, "", {}, [])}

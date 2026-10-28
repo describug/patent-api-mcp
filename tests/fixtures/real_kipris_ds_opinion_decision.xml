@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+
+
+
+<response>
+	<header>
+		<resultCode></resultCode>
+		<resultMsg></resultMsg>
+	</header>
+	<body>
+		<items>
+			<rejectDecisionInfo>
+				<applicationNumber>3020200056188</applicationNumber>
+				<sendNumber>952021072916677</sendNumber>
+				<lawContent>1. 이 출원에 대한 심사결과 아래와 같은 거절이유가 있어서 이를 통지하오니 의견이 있거나 보정이 필요한 경우에는 상기 제출기일까지 의견서 또는 보정서를 제출하여 주시기 바랍니다. (관련법령 : 디자인보호법 제62조)&lt;BR&gt;  * 의견서 : 디자인보호법 시행규칙 별지 제1호서식 사용&lt;BR&gt;  * 보정서 : 디자인보호법 시행규칙 별지 제2호서식 사용&lt;BR&gt;&lt;BR&gt;2. 위 제출기일에 대하여 매회 1월 단위로 총 4회까지 연장을 신청할 수 있으며, 이 신청에 대하여 별도의 기간연장승인통지는 하지 않습니다.</lawContent>
+				<lawContentDetail> </lawContentDetail>
+				<lawContentNumber> </lawContentNumber>
+				<rejectionContentTitle>거절이유</rejectionContentTitle>
+				<rejectionContentDetail>이 디자인등록출원은 다음 거절이유가 있어 통지합니다.&lt;BR&gt;1. 디자인보호법 제33조 제1항 본문에 따른 공업상 이용할 수 있는 디자인이 아닙니다.&lt;BR&gt;2. 디자인보호법 제40조 제2항에 따른 물품류 구분에 적합하지 않습니다.&lt;BR&gt;&lt;BR&gt;아래 거절이유의 상세 내용을 참고하시어 의견이 있거나 보정이 필요한 경우 상기 제출기일까지 의견(답변,소명)서 또는 보정서를 제출하여 주시기 바랍니다.&lt;BR&gt;1. 공업상 이용가능성 : 구체적이지 않아 공업상 이용가능성 없는 출원 디자인(디자인보호법 제33조 제1항 본문)&lt;BR&gt;&lt;BR&gt;이 출원 디자인은 출원서 및 도면의 기재내용으로부터 디자인을 구체적으로 파악할 수 없어 공업상 이용할 수 있는 디자인에 해당되지 않는 것으로 판단되므로, 디자인보호법 제33조 제1항 본문에 의해 디자인 등록을 받을 수 없습니다. 다만 이 출원 디자인을 구체적으로 파악할 수 있도록 보정하는 경우에는 그러하지 아니합니다. &lt;BR&gt;&lt;BR&gt;  - [디자인의 설명]란 제4항의 오기를 보정하기 바랍니다(예시: ~ 컨텐츠 등을 제작을 할 수 있는 것임. → 컨텐츠 등을 제작할 수 있는 것임.).&lt;BR&gt;&lt;BR&gt;&lt;BR&gt;2. 물품류 구분 : 물품의 명칭이 산업통상자원부령에 예시된 물품의 명칭에 따르지 않은 출원 디자인(디자인보호법 제40조 제2항)&lt;BR&gt;&lt;BR&gt;이 출원 디자인은 기재된 물품의 명칭이 물품의 디자인을 인식하는 데 적합한 명칭이 아니므로 같은 법 제40조 제2항에 의해 디자인 등록을 받을 수 없습니다. 다만, 이 출원 디자인의 물품 명칭을 그 물품의 디자인을 인식하는데 적합한 물품의 명칭(예: 휴대폰 거치대)으로 보정하는 경우에는 그러하지 아니합니다.&lt;BR&gt;&lt;BR&gt;   [참고] ‘디자인의 설명’란 제4항 및 ‘디자인 창작내용의 요점’란에 물품의 명칭이 기재되어 있는 경우에는 이를 함께 보정하기 바랍니다.&lt;BR&gt;  끝.</rejectionContentDetail>
+				<attachmentfileTitle> </attachmentfileTitle>
+				<attachmentfileContent> </attachmentfileContent>
+				<guidanceTitle> </guidanceTitle>
+				<guidanceContent>※ 위에서 안내한 후속 절차 또는 신청 서식 등에 관한 사항은 특허고객상담센터 ☎1544-8080로, 이 통지서 내용에 대한 사항은 특허청 ☎042-481-3425(담당심사관 박준희)로 문의하시기 바랍니다.&lt;BR&gt;&lt;BR&gt;※ 특허로(www.patent.go.kr) 또는 특허청(www.kipo.go.kr) 홈페이지를 방문하시면 심사 진행상황, 서류 제출 및 절차에 관한 보다 많은 정보를 제공받을 수 있습니다.&lt;BR&gt;   (특허청) 우 35208 대전광역시 서구 청사로 189, 4동 (둔산동, 정부대전청사)</guidanceContent>
+			</rejectDecisionInfo>
+		</items>
+	</body>
+</response>

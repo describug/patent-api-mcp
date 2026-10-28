@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+
+
+
+<response>
+	<header>
+		<resultCode></resultCode>
+		<resultMsg></resultMsg>
+	</header>
+	<body>
+		<items>
+			<bibliographicInfoList>
+				<bibliographicInfo>
+					<applicationNumber>4020250013566</applicationNumber>
+					<sendNumber>952026051434214</sendNumber>
+					<serialNumber></serialNumber>
+					<documentSendNumber>952026051434214</documentSendNumber>
+					<sendDate>20260605</sendDate>
+					<documentSentence> </documentSentence>
+					<documentType> </documentType>
+					<documentPublicationInstitution>지 식 재 산 처</documentPublicationInstitution>
+					<documentName>등록결정서</documentName>
+					<documentDrawupDate>20260605</documentDrawupDate>
+					<documentApplicationNumber>4020250013566</documentApplicationNumber>
+					<inventionName>제 9 류</inventionName>
+					<demandItemcount> </demandItemcount>
+					<originalRegistrationNumber> </originalRegistrationNumber>
+					<designSerialNumber> </designSerialNumber>
+				</bibliographicInfo>
+			</bibliographicInfoList>	
+		</items>
+	</body>
+</response>

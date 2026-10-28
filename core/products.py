@@ -35,6 +35,10 @@ PRODUCTS: tuple[Product, ...] = (
     Product("citing", "특허·실용 피인용문헌", ("kr_citations",)),
     Product("legal_status", "법적 상태 이력(ST.27)", ("kr_legal_history",)),
     Product("family", "특허 패밀리", ("kr_family",)),
+    Product("trademark", "상표 출원 속보", ("kr_tm_search", "kr_tm_biblio", "kr_tm_download")),
+    Product("design", "디자인 공보", ("kr_ds_search", "kr_ds_biblio", "kr_ds_download")),
+    Product("trial", "심판사항", ("kr_trials", "kr_trial_download")),
+    Product("kpa", "한국특허영문초록(KPA)", ("kr_english_abstract",)),
 )
 
 BY_KEY: dict[str, Product] = {p.key: p for p in PRODUCTS}
@@ -53,6 +57,15 @@ TOOL_PRODUCTS: dict[str, tuple[str, ...]] = {
     "kr_citations": ("citation", "citing"),
     "kr_legal_history": ("legal_status",),
     "kr_family": ("family",),
+    "kr_tm_search": ("trademark",),
+    "kr_tm_biblio": ("trademark",),
+    "kr_tm_download": ("trademark",),
+    "kr_ds_search": ("design",),
+    "kr_ds_biblio": ("design",),
+    "kr_ds_download": ("design",),
+    "kr_trials": ("trial",),
+    "kr_trial_download": ("trial",),
+    "kr_english_abstract": ("kpa",),
 }
 
 _TRUE = {"1", "true", "yes", "y", "on"}
