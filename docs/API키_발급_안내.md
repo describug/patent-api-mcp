@@ -1,11 +1,13 @@
 # API 키 발급 안내 (그림)
 
-patent-api를 쓰려면 키 두 종류가 필요합니다. 둘 다 **무료**이고, 각자 자기 이름으로 발급받습니다.
+patent-api를 쓰려면 키 두 종류가 필요합니다. 둘 다 **무료**입니다.
+KIPRIS는 각자 자기 이름으로 받습니다. EPO는 **무료 계정이 회사·기관·개인마다 하나**뿐이라,
+같은 회사에 이미 가입한 사람이 있으면 새로 가입하지 마세요. 그 계정을 함께 쓸지는 회사가 정합니다(2-6).
 
 | 키 | 어디서 | 비용·한도 | 걸리는 시간 |
 |---|---|---|---|
 | **KIPRIS Plus 인증키** (한국 특허) | [plus.kipris.or.kr](https://plus.kipris.or.kr) | 무료, 월 1,000회 (매월 1일 초기화) | 약 10분, 바로 사용 |
-| **EPO OPS Consumer Key / Secret** (해외 서지·검색·패밀리·법적 상태·청구항) | [developers.epo.org](https://developers.epo.org) | 무료, 주 4GB | 가입 10분 + **EPO 승인 1~2 영업일** |
+| **EPO OPS Consumer Key / Secret** (해외 서지·검색·패밀리·법적 상태·청구항) | [developers.epo.org](https://developers.epo.org) | 무료, 주 4GB (**무료 계정은 회사·기관·개인당 1개**) | 가입 10분 + **EPO 승인 1~2 영업일** |
 
 > 그림 속 이름·키 값은 가렸습니다. 사이트 화면은 2026년 10월 기준이라 바뀌었을 수 있습니다.
 
@@ -128,6 +130,12 @@ EPO OPS 키를 넣으면 아래 도구를 씁니다(상품 신청 없음).
 | `ep_register` | EP Register — 유럽 출원의 진행 상태, 검색보고서 발송일, 인용문헌(X/Y/A), 분할 관계, 심사청구일, 최근 절차 |
 | `pdf_download` | 공보 원본 PDF(한국 외 문헌·도면) |
 
+> ⚠️ **EPO 무료 계정은 회사·기관·개인마다 하나만 승인됩니다.** 같은 회사 동료가 이미 가입했으면 새로 가입하지 마세요.
+> 가입하면 1~2 영업일 뒤 승인 대신 거절 메일이 옵니다
+> (*"…has been rejected… Only 1 free account per company/organisation/person can be activated"*).
+> 회사 이름으로 가입하면 회사를 대신해 약관에 동의하는 것이고, 그 회사의 무료 계정 하나를 차지합니다.
+> **회사를 대신할 권한이 없으면 먼저 대표·관리 부서에 확인하세요.** 함께 쓰는 방법은 2-6.
+
 ### 2-1. 가입 (Register)
 
 [developers.epo.org](https://developers.epo.org) 오른쪽 위 **Register**.
@@ -150,7 +158,7 @@ EPO OPS 키를 넣으면 아래 도구를 씁니다(상품 신청 없음).
 | **Account Type** | **Non-paying** ← 꼭 이것 (무료) |
 | What do you need OPS for? | **Building/enriching in-house database(s) for internal use** |
 | In what business branch are you? | **Patent attorney / legal profession** (해당하는 것) |
-| 체크박스 2개 | 약관 동의, 소속을 대표해 가입 권한 있음 |
+| 체크박스 2개 | 약관 동의, 소속을 대신해 가입할 권한이 있음 — **실제로 권한이 있을 때만** 체크(위 ⚠️) |
 | CAPTCHA | 그림 속 글자 |
 
 ### 2-2. 이메일 확인 → EPO 승인 기다리기
@@ -158,6 +166,7 @@ EPO OPS 키를 넣으면 아래 도구를 씁니다(상품 신청 없음).
 제출하면 "이메일 링크로 확인하라"는 초록 상자가 나옵니다. 메일의 링크를 누르면
 **"Your e-mail address has been confirmed. Your account is pending EPO administrator approval."** 로 바뀝니다.
 이제 EPO 담당자가 **승인**할 때까지(보통 1~2 영업일) 기다립니다. 승인 메일이 오면 로그인할 수 있습니다.
+같은 회사(또는 본인)에 이미 무료 계정이 있으면 승인 대신 거절 메일이 옵니다(2-6으로).
 
 ![제출 후 화면](images/epo-03-after-submit.png)
 
@@ -196,6 +205,28 @@ EPO OPS 키를 넣으면 아래 도구를 씁니다(상품 신청 없음).
 ![OPS 승인 상태](images/epo-10-products.png)
 
 > 키는 비밀번호처럼 다루세요. 새어 나갔으면 이 앱을 지우고(Edit App) 새로 만들면 키가 바뀝니다.
+
+### 2-6. 같은 회사 동료와 함께 쓰기
+
+무료 계정은 회사마다 하나뿐이고, 회사 이름으로 가입한 계정은 회사를 대신해 약관에 동의한 계정입니다.
+그래서 **이 계정을 함께 쓸지, 누가 관리하고 누구에게 키를 줄지는 회사(대표·관리 부서)가 정합니다.**
+계정을 만든 사람이 혼자 정해 키를 나눠 주지 마세요. 회사가 정할 것은 대략 이렇습니다.
+
+- 지금 있는 계정을 회사 계정으로 쓸지(아니면 가입한 사람 업무에만 쓸지)
+- 관리자는 누구인지, 관리자가 퇴사하면 계정을 누가 넘겨받는지
+- 누구에게 키를 줄지, 퇴사자의 키는 언제 지울지
+- 무료 한도(주 4GB)로 모자라면 유료로 바꿀지
+
+회사가 함께 쓰기로 정하면, 관리자가 동료 몫의 앱을 하나씩 더 만들어 줍니다.
+앱마다 키가 따로 나오므로 한 사람 키만 바꾸거나 지울 수 있습니다.
+
+1. **My Apps → Add a new App**에서 누구 몫인지 알아볼 이름(예: `patent-api-kim`)으로 앱을 만듭니다(2-4와 같음).
+2. 그 앱의 **Keys** 탭에서 Consumer Key·Consumer Secret Key를 복사해 동료에게 1:1로 전합니다.
+3. 동료가 그만두거나 키가 새어 나가면 그 동료의 앱만 지웁니다(Edit App). 다른 사람의 키는 그대로입니다.
+
+> **주 4GB 무료 한도는 앱마다 따로 주어지지 않고 계정 하나를 함께 쓴다고 보세요.**
+> 서지·패밀리·법적 상태 조회는 용량이 작아 여럿이 써도 대개 넉넉하지만, `pdf_download`(공보 PDF)를 많이 받으면 빨리 찹니다.
+> 한 사람이 한도를 다 쓰거나 EPO 공정 사용 기준을 어기면 계정 전체가 막힐 수 있습니다. 회사 밖 사람에게는 키를 주지 마세요.
 
 ---
 
@@ -291,6 +322,7 @@ EPO OPS 키를 넣으면 아래 도구를 씁니다(상품 신청 없음).
 | KIPRIS `resultCode 30` | 키가 틀림 | 1-6에서 다시 복사 |
 | `PRODUCT_NOT_SUBSCRIBED` (`resultCode 101`·`31`) | 켠 KIPRIS 상품을 신청하지 않음 | 안내된 상품을 1-3~1-5대로 무료 신청 → `quota_status`를 `recheck_products=true`로 부르면 바로 다시 확인 |
 | EPO `AUTH_FAILED` | Key/Secret이 틀리거나 계정 승인 전 | 2-5에서 다시 복사, 승인 메일 확인 |
+| EPO 가입 거절 메일 "Only 1 free account per company/organisation/person can be activated" | 같은 회사(또는 본인)에 이미 무료 계정이 있음 | 회사 계정을 함께 쓸 수 있는지 회사에 확인(2-6) |
 | `FILE_ERROR` | PDF 허용 폴더가 없거나 쓸 수 없음 | 3번의 **PDF 허용 폴더**(또는 `.env`의 `PATENT_API_PDF_ALLOWED_DIR`)를 있는 폴더로 바꿈 |
 | `pdf_download`의 `INVALID_INPUT` "허용 폴더 밖" | 저장 폴더가 허용 폴더 아래가 아님 | 허용 폴더 아래 폴더로 요청하거나 허용 폴더를 바꿈 |
-| `QUOTA_EXCEEDED` | 월 1,000회(KIPRIS) 또는 주 4GB(EPO) 초과 | 다음 달(주)까지 기다림. 캐시된 자료는 계속 조회됨 |
+| `QUOTA_EXCEEDED` | 월 1,000회(KIPRIS) 또는 주 4GB(EPO, 같은 계정 동료 사용량 포함) 초과 | 다음 달(주)까지 기다림. 캐시된 자료는 계속 조회됨 |
